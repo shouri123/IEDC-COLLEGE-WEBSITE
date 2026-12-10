@@ -62,6 +62,7 @@
     const gsap = ensureGsapReady();
     if (!el || !gsap || el.dataset.counterAnimated === "1") return;
     const raw = (el.textContent || "").trim();
+    if (!/^\d+$/.test(raw)) return;
     const target = Number.parseInt(raw, 10);
     if (!Number.isFinite(target) || target <= 0) return;
 
@@ -236,7 +237,7 @@
       );
     }
 
-    ["stat-active", "stat-builds", "stat-domains", "lab-bays-count", "lab-instrument-count"].forEach((id) => {
+    ["stat-active", "stat-builds", "stat-domains", "lab-instrument-count", "lab-bookings-count"].forEach((id) => {
       animateCounter(document.getElementById(id), 2);
     });
 
@@ -338,7 +339,7 @@
     const vh = window.innerHeight || 900;
     const headings = Array.from(
       document.querySelectorAll(
-        "#selected > div:first-child h2, #works > div:first-child h2, #capabilities > div:first-child h2, #people > div:first-child h2, #contact h2, main section h1, #lab-capabilities-grid ~ div h2, #book h2, #submit h2, #project-detail-root h1, #project-detail-root section h2"
+        "#selected > div:first-child h2, #works > div:first-child h2, #capabilities > div:first-child h2, #people > div:first-child h2, #contact h2, main section h1, #equipment h2, #inventory h2, #safety h2, #book h2, #submit h2, #project-detail-root h1, #project-detail-root section h2"
       )
     ).filter((el) => {
       if (
@@ -441,6 +442,25 @@
       duration: 0.42,
     });
 
+    revealElements("#equipment-directory-grid > article", {
+      batch: true,
+      y: 12,
+      stagger: 0.04,
+      duration: 0.42,
+    });
+
+    revealElements("#component-inventory-mount", {
+      y: 14,
+      duration: 0.44,
+    });
+
+    revealElements("#safety-protocols-grid > div", {
+      trigger: "#safety-protocols-grid",
+      y: 12,
+      stagger: 0.05,
+      duration: 0.42,
+    });
+
     revealElements("#book > div > div", {
       trigger: "#book",
       y: 14,
@@ -524,7 +544,7 @@
 
     root
       .querySelectorAll(
-        "#projects-grid article, #home-capabilities-grid > div, #lab-capabilities-grid > div, #submission-steps > div"
+        "#projects-grid article, #equipment-directory-grid article, #home-capabilities-grid > div, #lab-capabilities-grid > div"
       )
       .forEach((el) => {
         bindHoverLift(el, -3);
@@ -532,7 +552,7 @@
 
     root
       .querySelectorAll(
-        "[data-specimen-idx], [data-stage-idx], [data-domain], [data-clear-chip], [data-bom-cat], [data-profile-tab], [data-tk-tab], [data-bay-group]"
+        "[data-specimen-idx], [data-stage-idx], [data-domain], [data-clear-chip], [data-bom-cat], [data-profile-tab], [data-tk-tab], [data-bay-group], [data-eq-cat], [data-inv-cat], [data-pick-slot], [data-jump-step]"
       )
       .forEach((el) => {
         bindPress(el, 0.97);
