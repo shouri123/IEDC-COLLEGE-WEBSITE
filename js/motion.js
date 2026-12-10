@@ -143,7 +143,7 @@
     const disciplineBtns = heroSection.querySelectorAll(".hero-discipline-btn");
     const ctaRow = heroSection.querySelector(".hero-cta-row");
     const statItems = heroSection.querySelectorAll("dl > div");
-    const deck = document.getElementById("hero-specimen-deck");
+    const deck = heroSection.querySelector(".hero-specimen-col");
 
     const tl = gsap.timeline({
       defaults: { ease: "power3.out" },
@@ -236,20 +236,23 @@
       );
     }
 
-    ["stat-active", "stat-builds", "stat-domains"].forEach((id) => {
+    ["stat-active", "stat-builds", "stat-domains", "lab-bays-count", "lab-instrument-count"].forEach((id) => {
       animateCounter(document.getElementById(id), 2);
     });
 
     const ScrollTrigger = getScrollTrigger();
-    const parallaxEl = document.querySelector(
-      "#hero-grid-backdrop .hero-blueprint-parallax"
-    );
-    if (ScrollTrigger && parallaxEl) {
+    const parallaxTrigger =
+      document.getElementById("hero-grid-backdrop") ||
+      document.getElementById("lab-grid-backdrop");
+    const parallaxEl = parallaxTrigger
+      ? parallaxTrigger.querySelector(".hero-blueprint-parallax")
+      : null;
+    if (ScrollTrigger && parallaxEl && parallaxTrigger) {
       gsap.to(parallaxEl, {
         yPercent: 7,
         ease: "none",
         scrollTrigger: {
-          trigger: "#hero-grid-backdrop",
+          trigger: parallaxTrigger,
           start: "top top",
           end: "bottom top",
           scrub: 0.35,
@@ -438,12 +441,21 @@
       duration: 0.42,
     });
 
+    revealElements("#book > div > div", {
+      trigger: "#book",
+      y: 14,
+      stagger: 0.08,
+      duration: 0.46,
+    });
+
     revealElements("#submission-steps > div", {
       trigger: "#submission-steps",
       y: 12,
       stagger: 0.055,
       duration: 0.42,
     });
+
+    revealElements("#submission-toolkit", { y: 14, duration: 0.46 });
 
     revealElements("#contact > div", { y: 12, duration: 0.42, start: "top 98%" });
 
@@ -520,7 +532,7 @@
 
     root
       .querySelectorAll(
-        "[data-specimen-idx], [data-stage-idx], [data-domain], [data-clear-chip], [data-bom-cat], [data-profile-tab]"
+        "[data-specimen-idx], [data-stage-idx], [data-domain], [data-clear-chip], [data-bom-cat], [data-profile-tab], [data-tk-tab], [data-bay-group]"
       )
       .forEach((el) => {
         bindPress(el, 0.97);

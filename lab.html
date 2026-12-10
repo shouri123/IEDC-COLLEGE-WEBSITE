@@ -28,76 +28,189 @@
     <main id="main-content" class="flex-1">
       <section class="relative -mt-16 overflow-hidden border-b border-border bg-background pt-16">
         <div id="lab-grid-backdrop"></div>
-        <div class="relative z-10 mx-auto flex w-full max-w-328 flex-col gap-5 px-5 py-14 sm:px-8 lg:px-10">
-          <div>
-            <span class="inline-flex items-center gap-2 rounded-xs border border-border bg-card px-2.5 py-1 font-mono text-xs font-medium text-foreground shadow-2xs">
-              <span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-lab"></span>
-              <span id="lab-location">Block C, Ground Floor Makerspace</span>
-            </span>
+        <div class="relative z-10 w-full hero-section-shell hero-studio-grid">
+          <div class="hero-copy-col flex min-w-0 flex-col gap-6" id="lab-hero-copy">
+            <div class="flex flex-wrap items-center gap-3 text-xs">
+              <span class="inline-flex items-center gap-2 font-mono text-[0.6875rem] font-medium tracking-[0.12em] uppercase text-lab">
+                <span aria-hidden="true" class="relative flex size-2">
+                  <span class="bp-pulse-node absolute inline-flex size-full rounded-full bg-lab"></span>
+                  <span class="relative inline-flex size-2 rounded-full bg-lab"></span>
+                </span>
+                <span>BENCH BAY STATUS — OPERATIONAL</span>
+              </span>
+              <span aria-hidden="true" class="text-border">·</span>
+              <span id="lab-location" class="font-mono text-[0.6875rem] text-muted-foreground">Block C, Ground Floor Makerspace</span>
+            </div>
+
+            <div>
+              <p class="font-mono text-[0.6875rem] tracking-[0.14em] uppercase text-muted-foreground">
+                IEDC Makerspace · Equipment &amp; Archive Intake
+              </p>
+              <h1 class="mt-2.5 max-w-[16ch] font-heading text-[clamp(2.2rem,4vw,3.55rem)] leading-[1.03] font-bold tracking-[-0.036em] text-balance text-foreground">
+                Tools, benches &amp; <span class="text-lab">open build standards.</span>
+              </h1>
+            </div>
+
+            <p class="max-w-lg text-[0.985rem] leading-relaxed text-muted-foreground">
+              Book oscilloscopes, SMD rework, and 3D fabrication bays or publish your verified student prototype directly to the campus hardware archive.
+            </p>
+
+            <div class="hero-cta-row">
+              <a
+                href="#book"
+                class="hero-cta-btn group inline-flex items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-lab"
+              >
+                <span>Reserve a Bench Slot</span>
+                <svg class="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M7 17 17 7M7 7h10v10" />
+                </svg>
+              </a>
+              <a
+                href="#submit"
+                class="hero-cta-btn inline-flex items-center rounded-md border border-border bg-card px-4.5 text-sm font-medium text-foreground shadow-2xs transition-colors hover:border-lab/40 hover:text-lab"
+              >
+                Submit a Build
+              </a>
+              <a
+                href="index.html"
+                class="inline-flex min-h-10 items-center px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                &larr; Portfolio Home
+              </a>
+            </div>
+
+            <dl class="grid grid-cols-2 gap-4 border-t border-border pt-5 sm:grid-cols-4 sm:gap-5">
+              <div class="min-w-0 border-l border-border pl-3">
+                <dt class="font-mono text-[0.6875rem] text-muted-foreground">Bench Bays</dt>
+                <dd id="lab-bays-count" class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-lab">03</dd>
+              </div>
+              <div class="min-w-0 border-l border-border pl-3">
+                <dt class="font-mono text-[0.6875rem] text-muted-foreground">Instruments</dt>
+                <dd id="lab-instrument-count" class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-foreground">16</dd>
+              </div>
+              <div class="min-w-0 border-l border-border pl-3">
+                <dt class="font-mono text-[0.6875rem] text-muted-foreground">Slot Length</dt>
+                <dd class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-foreground">2 hrs</dd>
+              </div>
+              <div class="min-w-0 border-l border-border pl-3">
+                <dt class="font-mono text-[0.6875rem] text-muted-foreground">Lab Hours</dt>
+                <dd class="mt-0.5 font-mono text-sm font-semibold whitespace-nowrap tabular-nums text-foreground">09:00–18:30</dd>
+              </div>
+            </dl>
           </div>
-          <h1 class="max-w-[20ch] font-heading text-[clamp(2rem,4.2vw,3.4rem)] leading-[1.05] font-bold tracking-[-0.035em]">
-            IEDC Hardware Lab &amp; Submission Guide
-          </h1>
-          <p class="max-w-2xl text-[1.0625rem] leading-relaxed text-muted-foreground">
-            Open bench instrumentation, rapid PCB fabrication tools, and documentation standards for every student hardware team on campus.
-          </p>
-          <div class="pt-1">
-            <a href="index.html" class="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground shadow-2xs hover:bg-muted">
-              Return to Lab Portfolio
-            </a>
+
+          <div class="hero-specimen-col min-w-0">
+            <div class="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/80 px-4 py-3">
+                <div class="inline-flex items-center gap-2 font-mono text-xs font-medium text-foreground">
+                  <span aria-hidden="true" class="size-2 rounded-full bg-lab"></span>
+                  <span>Makerspace Quick-Select Console</span>
+                </div>
+                <span class="font-mono text-[0.6875rem] text-muted-foreground">Tap any station to book</span>
+              </div>
+              <div id="lab-bay-roster" class="divide-y divide-border"></div>
+              <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/70 px-4 py-3 text-xs">
+                <span class="text-muted-foreground">Safety &amp; ESD briefing required before independent power-on.</span>
+                <a href="profile.html?tab=bookings" class="font-mono font-medium text-lab hover:underline">My Reservations &rarr;</a>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section class="mx-auto flex w-full max-w-328 flex-col gap-8 px-5 py-16 sm:px-8 lg:px-10 lg:py-22">
-        <div>
-          <h2 class="font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">
-            Available Makerspace Capabilities
-          </h2>
+      <section id="capabilities" class="mx-auto flex w-full max-w-328 flex-col gap-9 section-shell">
+        <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <p class="font-mono text-[0.6875rem] tracking-[0.14em] uppercase text-lab">Block C · Instrumentation &amp; Fabrication</p>
+            <h2 class="mt-1.5 font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">
+              Available Makerspace Capabilities
+            </h2>
+          </div>
+          <p class="max-w-lg text-[0.9375rem] text-muted-foreground">
+            Each bench bay carries calibrated test hardware and stock consumables for prototyping, bring-up, and load stress testing.
+          </p>
         </div>
 
         <div id="lab-capabilities-grid"></div>
         <div id="lab-pipeline-steps"></div>
       </section>
 
-      <section id="book" class="mx-auto w-full max-w-328 px-5 pb-12 sm:px-8 lg:px-10">
-        <div class="grid gap-6 rounded-2xl border border-border bg-card p-6 shadow-2xs lg:grid-cols-12 lg:p-8">
-          <div class="flex flex-col justify-between gap-4 lg:col-span-5">
-            <div>
-              <div class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-lab">
-                <span>Bench Scheduling</span>
+      <section id="book" class="border-y border-border bg-card">
+        <div class="mx-auto grid w-full max-w-328 gap-8 section-shell lg:grid-cols-12 lg:gap-12">
+          <div class="flex flex-col justify-between gap-6 lg:col-span-5">
+            <div class="flex flex-col gap-4">
+              <div>
+                <p class="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-lab">
+                  Bench Scheduling · 2-Hour Windows
+                </p>
+                <h2 class="mt-1.5 font-heading text-[clamp(1.6rem,2.4vw,2.15rem)] leading-tight font-bold text-foreground">
+                  Reserve Makerspace Equipment
+                </h2>
+                <p class="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                  Lock a calibrated bench slot for hot-air SMD rework, 4-channel oscilloscope probing, SLA/FDM fabrication, or programmable DC load sweeps.
+                </p>
               </div>
-              <h2 class="mt-2 font-heading text-[1.65rem] leading-tight font-bold text-foreground">
-                Reserve Makerspace Equipment
-              </h2>
-              <p class="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                Book a 2-hour bench window for SMD rework, 4-channel oscilloscope probing, SLA/FDM fabrication, or programmable DC load sweeps.
-              </p>
+
+              <dl class="grid gap-3 border-y border-border/80 py-4 text-xs">
+                <div class="flex items-start justify-between gap-4">
+                  <dt class="font-mono text-muted-foreground">Daily Slots</dt>
+                  <dd class="font-mono font-medium text-right text-foreground">09:00 · 11:30 · 14:00 · 16:30</dd>
+                </div>
+                <div class="flex items-start justify-between gap-4">
+                  <dt class="font-mono text-muted-foreground">Bring to Bay</dt>
+                  <dd class="text-right font-medium text-foreground">Schematic PDF / STEP or Gerber ZIP</dd>
+                </div>
+                <div class="flex items-start justify-between gap-4">
+                  <dt class="font-mono text-muted-foreground">Safety Policy</dt>
+                  <dd class="text-right font-medium text-foreground">ESD wrist strap + coordinator sign-off</dd>
+                </div>
+              </dl>
             </div>
-            <div id="booking-auth-status" class="rounded-xl border border-border/80 bg-secondary/50 p-4 text-xs"></div>
+
+            <div id="booking-auth-status" class="rounded-xl border border-border bg-background p-4 text-xs"></div>
           </div>
 
-          <div id="lab-booking-form-mount" class="lg:col-span-7"></div>
+          <div class="rounded-xl border border-border bg-background/70 p-5 shadow-2xs sm:p-7 lg:col-span-7">
+            <div id="lab-booking-form-mount"></div>
+          </div>
         </div>
       </section>
 
-      <section id="submit" class="mx-auto w-full max-w-328 px-5 pb-18 sm:px-8 lg:px-10">
-        <div class="grid gap-8 border-t border-border pt-10 lg:grid-cols-12">
-          <div class="flex flex-col gap-3.5 lg:col-span-5">
-            <h2 class="font-heading text-[1.75rem] font-bold">Submit a Student Build</h2>
-            <p class="text-[0.9375rem] leading-relaxed text-muted-foreground">
-              Projects built for semester mini-projects, IEDC hackathons, or funded lab grants can be published here once bench-tested.
-            </p>
-            <div class="flex flex-col gap-1 rounded-xl border border-border bg-card p-5 shadow-2xs">
-              <span class="text-xs font-medium text-foreground">Coordinator Contact</span>
-              <a id="coordinator-email" href="mailto:iedc-hardware@college.edu" class="font-mono text-xs text-lab underline underline-offset-4">
-                iedc-hardware@college.edu
-              </a>
+      <section id="submit" class="mx-auto w-full max-w-328 section-shell">
+        <div class="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
+          <div class="flex flex-col gap-6 lg:sticky lg:top-24 lg:col-span-5">
+            <div class="flex flex-col gap-2.5">
+              <p class="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-copper">
+                Open Archive Intake
+              </p>
+              <h2 class="font-heading text-[clamp(1.65rem,2.6vw,2.25rem)] leading-tight font-bold text-foreground">
+                Submit a Student Build
+              </h2>
+              <p class="text-[0.9375rem] leading-relaxed text-muted-foreground">
+                Prototypes built for semester coursework, IEDC hackathons, or funded grants can be published to the lab portfolio once bench-verified.
+              </p>
+            </div>
+
+            <div id="submission-steps" class="flex flex-col gap-3"></div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3.5 shadow-2xs">
+              <div class="min-w-0">
+                <span class="block font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground">Coordinator Review Desk</span>
+                <a id="coordinator-email" href="mailto:iedc-hardware@college.edu" class="font-mono text-xs font-medium text-lab underline underline-offset-4">
+                  iedc-hardware@college.edu
+                </a>
+              </div>
+              <button
+                type="button"
+                id="copy-coordinator-email"
+                class="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-lab/50 hover:text-lab"
+              >
+                <span>Copy Email</span>
+              </button>
             </div>
           </div>
 
-          <div class="flex flex-col gap-4 lg:col-span-7">
-            <div id="submission-steps" class="flex flex-col gap-4"></div>
+          <div class="min-w-0 lg:col-span-7">
             <div id="submission-toolkit"></div>
           </div>
         </div>
