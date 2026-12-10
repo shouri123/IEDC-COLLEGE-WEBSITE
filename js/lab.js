@@ -39,11 +39,16 @@
     const bookings = auth ? auth.getBookings() : [];
 
     if (user) {
-      const idStatus = user.idVerificationStatus || "Not Submitted";
+      const isFaculty = user.accountType === "faculty";
+      const badgeLabel = isFaculty
+        ? user.emailVerified
+          ? "Faculty · Official Email Verified"
+          : "Faculty · Email Verification Pending"
+        : user.idVerificationStatus || "Not Submitted";
       bookingStatusEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p class="font-medium text-foreground">Booking as ${escapeHtml(user.name)} (${escapeHtml(user.department)}) · <span class="font-mono text-xs text-lab">${escapeHtml(idStatus)}</span></p>
+            <p class="font-medium text-foreground">Booking as ${escapeHtml(user.name)} (${escapeHtml(user.department)}) · <span class="font-mono text-xs text-lab">${escapeHtml(badgeLabel)}</span></p>
             <p class="mt-0.5 text-muted-foreground">${bookings.length} active reservation${bookings.length === 1 ? "" : "s"} ${isCloud ? "synced in Cloud Firestore" : "in your workbench"}.</p>
           </div>
           <a href="profile.html?tab=bookings" class="inline-flex h-7 items-center gap-1 rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted">

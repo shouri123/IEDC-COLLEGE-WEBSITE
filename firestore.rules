@@ -7,7 +7,7 @@ rules_version = '2';
 // Collection: users
 // Document ID: {uid} (must match authenticated request.auth.uid)
 // Fields:
-//   - uid: string (required, immutable, must equal document {uid} and request.auth.uid)
+//   - uid: string (required, immutable, must equal document {uid})
 //   - name: string (required, 1..100 chars)
 //   - email: string (required, 3..160 chars)
 //   - department: string (required, 1..60 chars)
@@ -15,14 +15,25 @@ rules_version = '2';
 //   - role: string (required, 1..80 chars)
 //   - focus: string (optional, 0..400 chars)
 //   - githubUrl: string (optional, 0..200 chars)
-//   - clearanceLevel: string (required, must be 'Orientation Pending' on create; immutable on update)
+//   - clearanceLevel: string (required, must be 'Orientation Pending' on create; immutable on owner update; set to 'Bench Verified' by approved faculty when verifying ID)
 //   - savedSlugs: list (required, max 100 items) - bookmarked hardware build slugs
 //   - joinedAt: string (required, immutable, exactly 10 chars e.g. 'YYYY-MM-DD')
 //   - updatedAt: timestamp | string (optional, if string max 40 chars)
 //   - collegeIdNumber: string (optional, 0..40 chars; >= 2 chars when idVerificationStatus == 'Pending Review')
 //   - idCardImage: string (optional, "" or base64 data URL matching ^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$, max 300000 chars; >= 30 chars when idVerificationStatus == 'Pending Review')
-//   - idVerificationStatus: string (optional, one of 'Not Submitted', 'Pending Review', 'Verified', 'Rejected'; cannot be set to 'Verified' or overwritten once 'Verified' by client)
+//   - idVerificationStatus: string (optional, one of 'Not Submitted', 'Pending Review', 'Verified', 'Rejected'; cannot be set to 'Verified' or overwritten once 'Verified' by student owner)
 //   - idSubmittedAt: timestamp | string (optional, if string max 40 chars)
+//   - accountType: string (optional, 'student' or 'faculty'; immutable on owner update)
+//   - designation: string (optional, 0..80 chars)
+//   - facultyIdNumber: string (optional, 0..40 chars)
+//   - facultyApproved: bool (optional, must be false or omitted on create; immutable on owner update)
+//   - idReviewNote: string (optional, 0..240 chars)
+//   - idReviewedBy: string (optional, 0..160 chars)
+//   - idReviewedAt: timestamp | string (optional, if string max 40 chars)
+//
+// Collection: facultyAllowlist
+// Document ID: {emailId} (lowercase verified faculty email address)
+// Note: Server-managed allowlist checked via exists() inside isApprovedFaculty(); never directly readable/writable by clients.
 //
 // Collection: bookings
 // Document ID: {bookingId} (auto-generated or client ID)
@@ -141,6 +152,29 @@ service cloud.firestore {
       return (statusUnchanged || isSubmittingForReview) && notVerifiedEvidenceTamper;
     }
 
+    // Verify caller profile belongs to an approved faculty member (via profile flag or allowlist)
+    function isApprovedFacultyProfile(callerData) {
+      return 'accountType' in callerData &&
+             callerData.accountType == 'faculty' &&
+             (('facultyApproved' in callerData && callerData.facultyApproved == true) ||
+              ('email' in request.auth.token &&
+               request.auth.token.email is string &&
+               request.auth.token.email.size() >= 3 &&
+               !request.auth.token.email.matches('.*/.*') &&
+               exists(/databases/$(database)/documents/facultyAllowlist/$(request.auth.token.email))));
+    }
+
+    // Check if the caller is an email-verified, approved faculty member
+    function isApprovedFaculty() {
+      return isAuthenticated() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             isApprovedFacultyProfile(
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+             );
+    }
+
     // ===============================================================
     // Domain Validators (Invoked on both create and update)
     // ===============================================================
@@ -162,7 +196,14 @@ service cloud.firestore {
         'collegeIdNumber',
         'idCardImage',
         'idVerificationStatus',
-        'idSubmittedAt'
+        'idSubmittedAt',
+        'accountType',
+        'designation',
+        'facultyIdNumber',
+        'facultyApproved',
+        'idReviewNote',
+        'idReviewedBy',
+        'idReviewedAt'
       ];
       let requiredKeys = [
         'uid',
@@ -180,7 +221,6 @@ service cloud.firestore {
              hasRequiredFields(requiredKeys) &&
              data.uid is string &&
              data.uid == uid &&
-             data.uid == request.auth.uid &&
              validStringLength(data, 'name', 1, 100) &&
              validStringLength(data, 'email', 3, 160) &&
              validStringLength(data, 'department', 1, 60) &&
@@ -200,7 +240,16 @@ service cloud.firestore {
              (!('idVerificationStatus' in data) ||
               (data.idVerificationStatus is string &&
                data.idVerificationStatus in ['Not Submitted', 'Pending Review', 'Verified', 'Rejected'])) &&
-             (!('idSubmittedAt' in data) || isValidTimestampOrString(data.idSubmittedAt, 40));
+             (!('idSubmittedAt' in data) || isValidTimestampOrString(data.idSubmittedAt, 40)) &&
+             (!('accountType' in data) ||
+              (data.accountType is string &&
+               data.accountType in ['student', 'faculty'])) &&
+             isValidOptionalString(data, 'designation', 80) &&
+             isValidOptionalString(data, 'facultyIdNumber', 40) &&
+             (!('facultyApproved' in data) || data.facultyApproved is bool) &&
+             isValidOptionalString(data, 'idReviewNote', 240) &&
+             isValidOptionalString(data, 'idReviewedBy', 160) &&
+             (!('idReviewedAt' in data) || isValidTimestampOrString(data.idReviewedAt, 40));
     }
 
     function isValidBooking(data) {
@@ -238,27 +287,53 @@ service cloud.firestore {
     // Collection Rules
     // ===============================================================
 
-    // Student member profiles + bookmarked hardware build slugs.
-    // Strictly owner-only: no cross-user reads or collection listing.
+    // Member profiles (students + faculty) & bookmarked hardware build slugs.
+    // Readable by the document owner or an approved, email-verified faculty reviewer.
     match /users/{uid} {
-      allow read: if isOwner(uid);
+      allow read: if isOwner(uid) || isApprovedFaculty();
 
-      // New members always start at 'Orientation Pending' clearance and cannot self-verify ID.
+      // New members start at 'Orientation Pending' clearance, cannot self-verify ID,
+      // and cannot self-approve as faculty.
       allow create: if isOwner(uid) &&
                        isValidUserProfile(request.resource.data, uid) &&
                        request.resource.data.clearanceLevel == 'Orientation Pending' &&
-                       isValidIdStateOnCreate(request.resource.data);
+                       isValidIdStateOnCreate(request.resource.data) &&
+                       (!('facultyApproved' in request.resource.data) ||
+                        request.resource.data.facultyApproved == false);
 
-      // Owners can update profile fields, savedSlugs, and submit/re-submit ID cards,
-      // but cannot change uid, joinedAt, clearanceLevel, or self-approve idVerificationStatus.
-      allow update: if isOwner(uid) &&
-                       isValidUserProfile(request.resource.data, uid) &&
-                       areImmutableFieldsUnchanged(['uid', 'clearanceLevel', 'joinedAt']) &&
-                       request.resource.data.uid == resource.data.uid &&
-                       request.resource.data.clearanceLevel == resource.data.clearanceLevel &&
-                       isValidIdTransitionOnUpdate();
+      // Owner self-update OR Approved Faculty student-ID review update.
+      allow update: if (isOwner(uid) &&
+                        isValidUserProfile(request.resource.data, uid) &&
+                        areImmutableFieldsUnchanged(['uid', 'clearanceLevel', 'joinedAt', 'accountType', 'facultyApproved']) &&
+                        request.resource.data.uid == resource.data.uid &&
+                        request.resource.data.clearanceLevel == resource.data.clearanceLevel &&
+                        isValidIdTransitionOnUpdate()) ||
+                       (isApprovedFaculty() &&
+                        request.auth.uid != uid &&
+                        (!('accountType' in resource.data) || resource.data.accountType == 'student') &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'idVerificationStatus',
+                          'idReviewNote',
+                          'idReviewedBy',
+                          'idReviewedAt',
+                          'clearanceLevel',
+                          'updatedAt'
+                        ]) &&
+                        isValidUserProfile(request.resource.data, uid) &&
+                        'idVerificationStatus' in request.resource.data &&
+                        request.resource.data.idVerificationStatus in ['Verified', 'Rejected'] &&
+                        request.resource.data.clearanceLevel == (
+                          request.resource.data.idVerificationStatus == 'Verified'
+                            ? 'Bench Verified'
+                            : resource.data.clearanceLevel
+                        ));
 
       allow delete: if isOwner(uid);
+    }
+
+    // Server-managed faculty email allowlist (read only via exists() in security rules).
+    match /facultyAllowlist/{emailId} {
+      allow read, write: if false;
     }
 
     // Lab equipment bench reservations.

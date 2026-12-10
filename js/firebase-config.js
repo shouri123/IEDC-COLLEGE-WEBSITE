@@ -18,6 +18,31 @@
     });
   }
 
+  /**
+   * Official Faculty Email Domain Rules
+   *
+   * Add your college's official domain(s) to allowedDomains (for example, ["cet.ac.in"]).
+   * Consumer webmail addresses (Gmail, Yahoo, Outlook, etc.) are always rejected for faculty accounts.
+   */
+  const FACULTY_CONFIG = {
+    allowedDomains: ["college.edu"],
+    allowAcademicTlds: false,
+    blockedPublicDomains: [
+      "gmail.com",
+      "yahoo.com",
+      "yahoo.co.in",
+      "outlook.com",
+      "hotmail.com",
+      "live.com",
+      "icloud.com",
+      "me.com",
+      "proton.me",
+      "protonmail.com",
+      "aol.com",
+    ],
+  };
+
   window.IEDC_FIREBASE_CONFIG = FIREBASE_CONFIG;
   window.IEDC_IS_FIREBASE_CONFIGURED = isConfigured(FIREBASE_CONFIG);
+  window.IEDC_FACULTY_CONFIG = FACULTY_CONFIG;
 })();
