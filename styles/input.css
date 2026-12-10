@@ -900,34 +900,35 @@ dialog.lab-dialog::backdrop {
   .hero-studio-grid {
     grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
     align-items: center;
-    justify-content: space-between;
-    gap: 2.5rem;
+    justify-content: start;
+    gap: 2rem;
   }
   .hero-copy-col {
     justify-self: start;
     width: 100%;
-    max-width: 36rem;
+    max-width: 34.5rem;
     padding-left: 0.875rem;
   }
   .hero-specimen-col {
-    justify-self: end;
+    justify-self: start;
     width: 100%;
-    max-width: 48.875rem;
-    padding-right: 0.875rem;
+    max-width: 45.5rem;
+    padding-right: 0;
   }
 }
 
 @media (min-width: 1280px) {
   .hero-studio-grid {
-    gap: 3rem;
+    grid-template-columns: minmax(0, 34.5rem) minmax(0, 1fr);
+    gap: 2.25rem;
   }
   .hero-copy-col {
-    max-width: 36.5rem;
+    max-width: 34.5rem;
     padding-left: 1.25rem;
   }
   .hero-specimen-col {
-    max-width: 49.25rem;
-    padding-right: 1.25rem;
+    max-width: 45.5rem;
+    padding-right: 0;
   }
 }
 
