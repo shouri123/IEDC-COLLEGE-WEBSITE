@@ -447,6 +447,14 @@
 
     revealElements("#contact > div", { y: 12, duration: 0.42, start: "top 98%" });
 
+    revealElements("#site-footer .footer-col", {
+      trigger: "#site-footer",
+      y: 12,
+      stagger: 0.06,
+      duration: 0.44,
+      start: "top 98%",
+    });
+
     // Project detail, auth & profile progressive blocks
     const detailBlocks = resolveTargets("#project-detail-root > section, #project-detail-root > nav");
     if (detailBlocks.length > 0) {

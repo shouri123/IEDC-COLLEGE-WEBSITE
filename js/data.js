@@ -92,7 +92,13 @@
     description:
       "An open engineering portfolio of student hardware prototypes, custom PCBs, robotics platforms, and embedded systems built at the Innovation and Entrepreneurship Development Cell.",
     location: "Block C, Ground Floor Makerspace",
+    venueAddress: "Innovation & Entrepreneurship Development Cell, Engineering Campus",
+    hours: "Mon–Sat · 09:00 – 18:30",
     coordinatorEmail: "iedc-hardware@college.edu",
+    mapEmbedUrl:
+      "https://maps.google.com/maps?q=22.5701392,88.4296927&z=16&output=embed",
+    mapDirectionsUrl:
+      "https://www.google.com/maps/search/?api=1&query=22.5701392,88.4296927",
     selectedSlugs: [
       "autonomous-warehouse-rover",
       "emg-bionic-prosthetic-hand",
