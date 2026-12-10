@@ -17,6 +17,7 @@
 
   const VALID_TABS = [
     "overview",
+    "reviews",
     "saved",
     "submissions",
     "bookings",
@@ -34,6 +35,17 @@
     dataUrl: "",
     fileName: "",
     byteSize: 0,
+  };
+  let verifyMsg = "";
+  let verifyErr = "";
+  let reviewState = {
+    loading: false,
+    loadedForUid: "",
+    error: "",
+    needsEmailVerification: false,
+    needsApproval: false,
+    students: [],
+    actionMsg: "",
   };
 
   function getIdStatusMeta(status) {
@@ -163,14 +175,39 @@
     const savedProjects = allProjects.filter((p) => savedSlugs.includes(p.slug));
     const submittedBuilds = auth.getSubmittedBuilds();
     const bookings = auth.getBookings();
+    const isFaculty = user.accountType === "faculty";
+
+    if (!isFaculty && activeTab === "reviews") {
+      activeTab = "overview";
+    }
 
     const tabDefs = [
       { id: "overview", label: "Overview" },
+      ...(isFaculty
+        ? [
+            {
+              id: "reviews",
+              label:
+                reviewState.students.length > 0
+                  ? `Student ID Reviews (${reviewState.students.length})`
+                  : "Student ID Reviews",
+            },
+          ]
+        : []),
       { id: "saved", label: `Saved Builds (${savedProjects.length})` },
       { id: "submissions", label: `My Submissions (${submittedBuilds.length})` },
       { id: "bookings", label: `Bench Bookings (${bookings.length})` },
       { id: "settings", label: "Profile Settings" },
     ];
+
+    if (
+      isFaculty &&
+      activeTab === "reviews" &&
+      !reviewState.loading &&
+      reviewState.loadedForUid !== (user.uid || user.id)
+    ) {
+      loadPendingReviews(user.uid || user.id);
+    }
 
     let panelHtml = "";
 
@@ -178,10 +215,70 @@
       const idStatus = user.idVerificationStatus || "Not Submitted";
       const idMeta = getIdStatusMeta(idStatus);
       const canSubmitId =
-        idStatus === "Not Submitted" || idStatus === "Rejected";
+        !isFaculty && (idStatus === "Not Submitted" || idStatus === "Rejected");
 
-      panelHtml = `
-        <div class="grid gap-6 lg:grid-cols-12">
+      const topBannerHtml = isFaculty
+        ? `
+          <section class="id-profile-panel rounded-2xl border border-border/90 bg-card p-6">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="flex items-center gap-2 font-heading text-base font-semibold">
+                    ${ICONS.shieldCheck("size-4 text-lab")}
+                    <span>Faculty Access &amp; Official Email Status</span>
+                  </h2>
+                  <span class="rounded px-2 py-0.5 font-mono text-[11px] font-medium ${
+                    user.emailVerified
+                      ? "bg-lab-soft text-lab"
+                      : "bg-copper-soft text-copper"
+                  }">${user.emailVerified ? "Official Email Verified" : "Email Verification Pending"}</span>
+                </div>
+                <p class="mt-1 text-xs text-muted-foreground">
+                  ${
+                    user.emailVerified
+                      ? "Your official faculty email is confirmed. Open Student ID Reviews to inspect and approve student College ID submissions."
+                      : `Open the verification link sent to ${escapeHtml(user.email)} to unlock faculty review access.`
+                  }
+                </p>
+                ${
+                  user.facultyIdNumber
+                    ? `<p class="mt-1.5 font-mono text-xs text-foreground">Faculty ID: <strong>${escapeHtml(user.facultyIdNumber)}</strong> · ${escapeHtml(user.designation || user.role)}</p>`
+                    : ""
+                }
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                ${
+                  !user.emailVerified
+                    ? `
+                  <button type="button" id="faculty-resend-verify-btn" class="inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">
+                    Resend Verification Link
+                  </button>
+                  <button type="button" id="faculty-refresh-verify-btn" class="inline-flex h-9 cursor-pointer items-center rounded-md bg-lab px-3 text-xs font-medium text-white hover:bg-lab/90">
+                    I’ve Verified — Refresh
+                  </button>
+                `
+                    : `
+                  <button type="button" data-goto-tab="reviews" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-lab px-3.5 text-xs font-medium text-white hover:bg-lab/90">
+                    <span>Open Student ID Reviews</span>
+                    ${ICONS.arrowRight("size-3.5")}
+                  </button>
+                `
+                }
+              </div>
+            </div>
+            ${
+              verifyMsg
+                ? `<div role="status" class="mt-4 flex items-center gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-3 text-xs font-medium text-foreground">${ICONS.checkCircle("size-4 text-lab")}<span>${escapeHtml(verifyMsg)}</span></div>`
+                : ""
+            }
+            ${
+              verifyErr
+                ? `<div role="alert" class="mt-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs font-medium text-destructive">${ICONS.alertCircle("size-4 shrink-0")}<span>${escapeHtml(verifyErr)}</span></div>`
+                : ""
+            }
+          </section>
+        `
+        : `
           <section class="id-profile-panel rounded-2xl border border-border/90 bg-card p-6">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -196,6 +293,11 @@
                 ${
                   user.collegeIdNumber
                     ? `<p class="mt-1.5 font-mono text-xs text-foreground">ID / Roll No: <strong>${escapeHtml(user.collegeIdNumber)}</strong></p>`
+                    : ""
+                }
+                ${
+                  idStatus === "Rejected" && user.idReviewNote
+                    ? `<p class="mt-1 text-xs text-destructive">Reviewer note: ${escapeHtml(user.idReviewNote)}</p>`
                     : ""
                 }
               </div>
@@ -254,6 +356,11 @@
                 : ""
             }
           </section>
+        `;
+
+      panelHtml = `
+        <div class="grid gap-6 lg:grid-cols-12">
+          ${topBannerHtml}
 
           <section class="rounded-2xl border border-border/90 bg-card p-6 lg:col-span-6">
             <div class="mb-4 flex items-center justify-between gap-3">
@@ -316,6 +423,105 @@
             }
           </section>
         </div>
+      `;
+    } else if (activeTab === "reviews" && isFaculty) {
+      panelHtml = `
+        <section class="rounded-2xl border border-border/90 bg-card p-6 sm:p-8">
+          <div class="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
+            <div>
+              <h2 class="flex items-center gap-2 font-heading text-lg font-semibold">
+                ${ICONS.shieldCheck("size-4 text-lab")}
+                <span>Pending Student ID Verifications</span>
+              </h2>
+              <p class="mt-1 text-xs text-muted-foreground">
+                Inspect submitted student College ID cards against roll numbers and approve bench access.
+              </p>
+            </div>
+            <button type="button" id="refresh-reviews-btn" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">
+              ${ICONS.rotateCcw("size-3.5")}
+              <span>Refresh Queue</span>
+            </button>
+          </div>
+
+          ${
+            reviewState.actionMsg
+              ? `<div role="status" class="mb-5 flex items-center gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-3 text-xs font-medium text-foreground">${ICONS.checkCircle("size-4 text-lab")}<span>${escapeHtml(reviewState.actionMsg)}</span></div>`
+              : ""
+          }
+
+          ${
+            reviewState.loading
+              ? `<p class="py-8 text-center text-sm text-muted-foreground">Loading pending student ID submissions…</p>`
+              : reviewState.error
+                ? `
+                <div role="alert" class="space-y-3 rounded-xl border border-border bg-background p-5 text-sm">
+                  <div class="flex items-start gap-2.5 text-destructive">
+                    ${ICONS.alertCircle("mt-0.5 size-4 shrink-0")}
+                    <div>
+                      <p class="font-semibold">Faculty verification setup required</p>
+                      <p class="mt-0.5 text-xs text-muted-foreground">${escapeHtml(reviewState.error)}</p>
+                    </div>
+                  </div>
+                  ${
+                    reviewState.needsEmailVerification
+                      ? `
+                    <div class="flex flex-wrap gap-2">
+                      <button type="button" id="faculty-resend-verify-btn" class="inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted">Resend Verification Link</button>
+                      <button type="button" id="faculty-refresh-verify-btn" class="inline-flex h-9 cursor-pointer items-center rounded-md bg-lab px-3 text-xs font-medium text-white hover:bg-lab/90">I’ve Verified — Refresh</button>
+                    </div>
+                  `
+                      : ""
+                  }
+                </div>
+              `
+                : reviewState.students.length === 0
+                  ? `<div class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">All caught up — no pending Student College ID submissions in the review queue.</div>`
+                  : `<div class="space-y-4">
+                    ${reviewState.students
+                      .map(
+                        (st) => `
+                      <article class="faculty-review-card rounded-xl border border-border bg-background p-4">
+                        <div class="space-y-2">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="font-heading text-base font-semibold text-foreground">${escapeHtml(st.name)}</h3>
+                            <span class="rounded bg-copper-soft px-2 py-0.5 font-mono text-[11px] font-medium text-copper">Pending Review</span>
+                          </div>
+                          <p class="font-mono text-xs text-muted-foreground">${escapeHtml(st.department)} ’${escapeHtml(String(st.batchYear || 2027).slice(-2))} · ${escapeHtml(st.email)}</p>
+                          <p class="font-mono text-xs text-foreground">Roll / ID No: <strong>${escapeHtml(st.collegeIdNumber || "—")}</strong></p>
+                          ${
+                            st.idSubmittedAt
+                              ? `<p class="font-mono text-[11px] text-muted-foreground">Submitted ${escapeHtml(String(st.idSubmittedAt).slice(0, 10))}</p>`
+                              : ""
+                          }
+                          <div class="space-y-1.5 pt-2">
+                            <label for="review-note-${escapeHtml(st.id)}" class="block text-xs font-medium text-foreground">Coordinator Note (Optional)</label>
+                            <input id="review-note-${escapeHtml(st.id)}" type="text" maxlength="240" placeholder="e.g. Verified against campus ID roll list" class="h-9 w-full rounded-lg border border-input bg-card px-3 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                          </div>
+                          <div class="flex flex-wrap gap-2 pt-2">
+                            <button type="button" data-review-uid="${escapeHtml(st.id)}" data-review-decision="Verified" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-lab px-3.5 text-xs font-medium text-white hover:bg-lab/90">
+                              ${ICONS.check("size-3.5")}
+                              <span>Approve &amp; Verify</span>
+                            </button>
+                            <button type="button" data-review-uid="${escapeHtml(st.id)}" data-review-decision="Rejected" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/5 px-3.5 text-xs font-medium text-destructive hover:bg-muted">
+                              ${ICONS.x("size-3.5")}
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="flex items-center justify-center rounded-lg border border-border bg-muted p-3">
+                          ${
+                            st.idCardImage
+                              ? `<img src="${escapeHtml(st.idCardImage)}" alt="College ID card for ${escapeHtml(st.name)}" class="id-card-preview-img rounded-sm border border-border bg-white" />`
+                              : `<span class="text-xs text-muted-foreground">No ID image attached</span>`
+                          }
+                        </div>
+                      </article>
+                    `
+                      )
+                      .join("")}
+                  </div>`
+          }
+        </section>
       `;
     } else if (activeTab === "saved") {
       panelHtml = `
@@ -482,10 +688,19 @@
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <h1 class="font-heading text-2xl font-bold text-foreground sm:text-3xl">${escapeHtml(user.name)}</h1>
-                <span class="rounded bg-lab-soft px-2 py-0.5 font-mono text-[11px] font-medium text-lab">${escapeHtml(user.clearanceLevel)}</span>
-                <span class="rounded px-2 py-0.5 font-mono text-[11px] font-medium ${getIdStatusMeta(user.idVerificationStatus || "Not Submitted").cls}">${escapeHtml(getIdStatusMeta(user.idVerificationStatus || "Not Submitted").label)}</span>
+                ${
+                  isFaculty
+                    ? `<span class="rounded bg-lab-soft px-2 py-0.5 font-mono text-[11px] font-medium text-lab">${escapeHtml(user.designation || "Faculty Advisor")}</span>
+                       <span class="rounded px-2 py-0.5 font-mono text-[11px] font-medium ${user.emailVerified ? "bg-lab-soft text-lab" : "bg-copper-soft text-copper"}">${user.emailVerified ? "Official Email Verified" : "Email Unverified"}</span>`
+                    : `<span class="rounded bg-lab-soft px-2 py-0.5 font-mono text-[11px] font-medium text-lab">${escapeHtml(user.clearanceLevel)}</span>
+                       <span class="rounded px-2 py-0.5 font-mono text-[11px] font-medium ${getIdStatusMeta(user.idVerificationStatus || "Not Submitted").cls}">${escapeHtml(getIdStatusMeta(user.idVerificationStatus || "Not Submitted").label)}</span>`
+                }
               </div>
-              <p class="mt-1 font-mono text-xs text-muted-foreground">${escapeHtml(user.role)} · ${escapeHtml(user.department)} ’${escapeHtml(String(user.batchYear).slice(-2))} · ${escapeHtml(user.email)}</p>
+              <p class="mt-1 font-mono text-xs text-muted-foreground">${
+                isFaculty
+                  ? `${escapeHtml(user.department)} Faculty${user.facultyIdNumber ? ` · ${escapeHtml(user.facultyIdNumber)}` : ""} · ${escapeHtml(user.email)}`
+                  : `${escapeHtml(user.role)} · ${escapeHtml(user.department)} ’${escapeHtml(String(user.batchYear).slice(-2))} · ${escapeHtml(user.email)}`
+              }</p>
               <p class="mt-2 max-w-2xl text-sm text-muted-foreground">${escapeHtml(user.focus)}</p>
             </div>
           </div>
@@ -600,6 +815,71 @@
       });
     }
 
+    const resendVerifyBtn = document.getElementById("faculty-resend-verify-btn");
+    if (resendVerifyBtn && auth.resendVerificationEmail) {
+      resendVerifyBtn.addEventListener("click", async () => {
+        verifyMsg = "";
+        verifyErr = "";
+        const res = await auth.resendVerificationEmail();
+        if (res.ok) verifyMsg = res.message;
+        else verifyErr = res.error;
+        render();
+      });
+    }
+
+    const refreshVerifyBtn = document.getElementById("faculty-refresh-verify-btn");
+    if (refreshVerifyBtn && auth.refreshAuthSession) {
+      refreshVerifyBtn.addEventListener("click", async () => {
+        verifyMsg = "";
+        verifyErr = "";
+        const res = await auth.refreshAuthSession();
+        if (!res.ok) {
+          verifyErr = res.error;
+        } else if (res.emailVerified) {
+          verifyMsg = "Official faculty email verified.";
+          reviewState.loadedForUid = "";
+        } else {
+          verifyErr =
+            "Email is not marked verified yet. Open the link in your official inbox and try again.";
+        }
+        render();
+      });
+    }
+
+    const refreshReviewsBtn = document.getElementById("refresh-reviews-btn");
+    if (refreshReviewsBtn) {
+      refreshReviewsBtn.addEventListener("click", () => {
+        reviewState.actionMsg = "";
+        loadPendingReviews(user.uid || user.id);
+      });
+    }
+
+    root.querySelectorAll("[data-review-uid]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const studentUid = btn.getAttribute("data-review-uid") || "";
+        const decision = btn.getAttribute("data-review-decision") || "Rejected";
+        const noteEl = document.getElementById(`review-note-${studentUid}`);
+        const note = noteEl ? noteEl.value : "";
+        const res = await auth.reviewStudentIdVerification(studentUid, {
+          decision,
+          note,
+        });
+        if (!res.ok) {
+          reviewState.error = res.error;
+          render();
+          return;
+        }
+        reviewState.students = reviewState.students.filter(
+          (s) => (s.id || s.uid) !== studentUid
+        );
+        reviewState.actionMsg =
+          decision === "Verified"
+            ? "Student College ID verified and bench clearance upgraded."
+            : "Student College ID marked for resubmission.";
+        render();
+      });
+    });
+
     const toggleIdBtn = document.getElementById("toggle-id-preview-btn");
     if (toggleIdBtn) {
       toggleIdBtn.addEventListener("click", () => {
@@ -692,6 +972,28 @@
         render();
       });
     }
+  }
+
+  async function loadPendingReviews(uid) {
+    if (!auth.listPendingStudentVerifications) return;
+    reviewState.loading = true;
+    reviewState.error = "";
+    reviewState.needsEmailVerification = false;
+    reviewState.needsApproval = false;
+    reviewState.loadedForUid = uid;
+    render();
+
+    const res = await auth.listPendingStudentVerifications();
+    reviewState.loading = false;
+    if (!res.ok) {
+      reviewState.error = res.error || "Unable to load pending ID reviews.";
+      reviewState.needsEmailVerification = Boolean(res.needsEmailVerification);
+      reviewState.needsApproval = Boolean(res.needsApproval);
+      reviewState.students = [];
+    } else {
+      reviewState.students = res.students || [];
+    }
+    render();
   }
 
   function render() {

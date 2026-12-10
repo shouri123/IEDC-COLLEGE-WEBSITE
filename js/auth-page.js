@@ -12,7 +12,16 @@
   const isSignUp = mode === "signup";
   const DEPARTMENTS = ["ECE", "EEE", "ME", "CSE", "AEI", "Robotics & Automation"];
   const BATCH_YEARS = [2025, 2026, 2027, 2028, 2029];
+  const FACULTY_DESIGNATIONS = [
+    "Faculty Advisor",
+    "Professor",
+    "Associate Professor",
+    "Assistant Professor",
+    "Lab In-Charge",
+  ];
 
+  const urlParams = new URLSearchParams(window.location.search);
+  let selectedRole = urlParams.get("role") === "faculty" ? "faculty" : "student";
   let showPassword = false;
   let showRecoveryHint = false;
   let formError = "";
@@ -34,19 +43,30 @@
     batchYear: "2027",
     focus: "",
     collegeIdNumber: "",
+    designation: "Faculty Advisor",
+    facultyIdNumber: "",
   };
 
   function validateField(field, val) {
     const trimmed = String(val || "").trim();
+    const isFaculty = selectedRole === "faculty";
     if (field === "name" && isSignUp) {
       if (!trimmed) return "Full name is required.";
       if (trimmed.length < 2) return "Enter at least 2 characters for your name.";
       return "";
     }
     if (field === "email") {
-      if (!trimmed) return "College email address is required.";
+      if (!trimmed) {
+        return isFaculty
+          ? "Official faculty email address is required."
+          : "College email address is required.";
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
         return "Enter a valid email address (for example, name@college.edu).";
+      }
+      if (isFaculty && auth.validateOfficialFacultyEmail) {
+        const domainCheck = auth.validateOfficialFacultyEmail(trimmed);
+        if (!domainCheck.ok) return domainCheck.error;
       }
       return "";
     }
@@ -57,10 +77,16 @@
       }
       return "";
     }
-    if (field === "collegeIdNumber" && isSignUp) {
+    if (field === "collegeIdNumber" && isSignUp && !isFaculty) {
       if (!trimmed) return "College ID or Roll Number is required for verification.";
       if (trimmed.length < 2) return "Enter at least 2 characters for your College ID number.";
       if (trimmed.length > 40) return "College ID number must be 40 characters or fewer.";
+      return "";
+    }
+    if (field === "facultyIdNumber" && isSignUp && isFaculty) {
+      if (!trimmed) return "Faculty Employee ID is required.";
+      if (trimmed.length < 2) return "Enter at least 2 characters for your Faculty Employee ID.";
+      if (trimmed.length > 40) return "Faculty Employee ID must be 40 characters or fewer.";
       return "";
     }
     return "";
@@ -74,21 +100,37 @@
     const user = auth.getUser();
     const demoAccounts = auth.getDemoAccounts();
     const isCloud = auth.isCloudEnabled ? auth.isCloudEnabled() : false;
+    const isFaculty = selectedRole === "faculty";
+    const facultyCfg = auth.getFacultyConfig
+      ? auth.getFacultyConfig()
+      : { allowedDomains: ["college.edu"] };
+    const allowedDomainText = (facultyCfg.allowedDomains || ["college.edu"])
+      .map((d) => `@${d}`)
+      .join(", ");
+    const roleSuffix = isFaculty ? "?role=faculty" : "";
 
     root.innerHTML = `
       <div class="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-border/80 pb-6">
         <div>
-          <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-lab">IEDC Hardware Lab · Member Access</p>
+          <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-lab">IEDC Hardware Lab · ${isFaculty ? "Faculty &amp; Mentor Portal" : "Member Access"}</p>
           <h1 class="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            ${isSignUp ? "Create your lab builder account" : "Sign in to your lab workbench"}
+            ${
+              isSignUp
+                ? isFaculty
+                  ? "Create your faculty advisor account"
+                  : "Create your lab builder account"
+                : isFaculty
+                  ? "Faculty sign-in with official email"
+                  : "Sign in to your lab workbench"
+            }
           </h1>
         </div>
 
         <nav aria-label="Account access mode" class="inline-flex items-center rounded-lg border border-border bg-secondary/70 p-1">
-          <a href="login.html" ${!isSignUp ? 'aria-current="page"' : ""} class="inline-flex min-h-[36px] items-center rounded-md px-3.5 text-xs font-medium transition-colors ${!isSignUp ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}">
+          <a href="login.html${roleSuffix}" ${!isSignUp ? 'aria-current="page"' : ""} class="inline-flex min-h-[36px] items-center rounded-md px-3.5 text-xs font-medium transition-colors ${!isSignUp ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}">
             Sign In
           </a>
-          <a href="signup.html" ${isSignUp ? 'aria-current="page"' : ""} class="inline-flex min-h-[36px] items-center rounded-md px-3.5 text-xs font-medium transition-colors ${isSignUp ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}">
+          <a href="signup.html${roleSuffix}" ${isSignUp ? 'aria-current="page"' : ""} class="inline-flex min-h-[36px] items-center rounded-md px-3.5 text-xs font-medium transition-colors ${isSignUp ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}">
             Create Account
           </a>
         </nav>
@@ -100,7 +142,7 @@
         <div role="status" class="mb-8 flex flex-col gap-2 rounded-xl border border-lab/30 bg-lab-soft/45 p-4">
           <div class="flex items-center gap-2">
             ${ICONS.checkCircle("size-4 text-lab")}
-            <span class="font-heading text-sm font-semibold text-foreground">Currently signed in as ${escapeHtml(user.name)} (${escapeHtml(user.department)} ’${escapeHtml(String(user.batchYear).slice(-2))})</span>
+            <span class="font-heading text-sm font-semibold text-foreground">Currently signed in as ${escapeHtml(user.name)} (${escapeHtml(user.accountType === "faculty" ? user.designation || "Faculty" : `${user.department} ’${String(user.batchYear).slice(-2)}`)})</span>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>Your workbench, saved builds, and bench equipment reservations are active in this browser session.</span>
@@ -122,11 +164,44 @@
 
       <div class="grid gap-8 lg:grid-cols-12 lg:items-start">
         <section class="rounded-2xl border border-border/90 bg-card p-6 shadow-xs sm:p-8 lg:col-span-7">
-          <div class="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-4">
-            <h2 class="font-heading text-lg font-semibold text-foreground">
-              ${isSignUp ? "Student Builder Registration" : "Member Credentials"}
-            </h2>
-            <p class="text-xs text-muted-foreground">Fields marked <span aria-hidden="true">*</span> are required.</p>
+          <div class="mb-6 flex flex-col gap-4 border-b border-border/60 pb-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="font-heading text-lg font-semibold text-foreground">
+                ${
+                  isSignUp
+                    ? isFaculty
+                      ? "Faculty &amp; Mentor Registration"
+                      : "Student Builder Registration"
+                    : isFaculty
+                      ? "Faculty Credentials"
+                      : "Member Credentials"
+                }
+              </h2>
+              <div role="group" aria-label="Account role" class="inline-flex items-center rounded-lg border border-border bg-secondary p-1">
+                <button type="button" id="role-student-btn" aria-pressed="${!isFaculty ? "true" : "false"}" class="inline-flex h-8 cursor-pointer items-center rounded-md px-3 text-xs font-medium transition-colors ${!isFaculty ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"}">
+                  Student
+                </button>
+                <button type="button" id="role-faculty-btn" aria-pressed="${isFaculty ? "true" : "false"}" class="inline-flex h-8 cursor-pointer items-center rounded-md px-3 text-xs font-medium transition-colors ${isFaculty ? "bg-card text-lab shadow-2xs" : "text-muted-foreground hover:text-foreground"}">
+                  Faculty
+                </button>
+              </div>
+            </div>
+
+            ${
+              isFaculty
+                ? `
+              <div class="flex items-start gap-2.5 rounded-lg border border-lab/30 bg-lab-soft/45 p-3 text-xs">
+                ${ICONS.shieldCheck("mt-0.5 size-4 shrink-0 text-lab")}
+                <div>
+                  <p class="font-semibold text-foreground">Official Faculty Email Required</p>
+                  <p class="mt-0.5 text-muted-foreground">
+                    Use your institutional faculty email (<code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">${escapeHtml(allowedDomainText)}</code>). Personal Gmail/Yahoo addresses are rejected, and a verification link is sent upon registration.
+                  </p>
+                </div>
+              </div>
+            `
+                : `<p class="text-xs text-muted-foreground">Fields marked <span aria-hidden="true">*</span> are required.</p>`
+            }
           </div>
 
           <div id="auth-live-status" class="sr-only" aria-live="polite"></div>
@@ -151,7 +226,7 @@
                 ? `
               <div class="space-y-1.5">
                 <label for="full-name" class="block text-sm font-medium text-foreground">Full Name <span aria-hidden="true" class="text-copper">*</span></label>
-                <input id="full-name" name="fullName" type="text" autocomplete="name" required value="${escapeHtml(draft.name)}" placeholder="e.g. Meera Krishnan" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                <input id="full-name" name="fullName" type="text" autocomplete="name" required value="${escapeHtml(draft.name)}" placeholder="${isFaculty ? "e.g. Dr. Suresh Babu" : "e.g. Meera Krishnan"}" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
                 <p id="err-name" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
               </div>
 
@@ -162,26 +237,41 @@
                     ${DEPARTMENTS.map((d) => `<option value="${escapeHtml(d)}" ${d === draft.department ? "selected" : ""}>${escapeHtml(d)}</option>`).join("")}
                   </select>
                 </div>
-                <div class="space-y-1.5">
-                  <label for="batch-year" class="block text-sm font-medium text-foreground">Graduation Batch <span aria-hidden="true" class="text-copper">*</span></label>
-                  <select id="batch-year" name="batchYear" class="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
-                    ${BATCH_YEARS.map((y) => `<option value="${y}" ${String(y) === String(draft.batchYear) ? "selected" : ""}>Batch ${y}</option>`).join("")}
-                  </select>
-                </div>
+                ${
+                  isFaculty
+                    ? `
+                  <div class="space-y-1.5">
+                    <label for="designation" class="block text-sm font-medium text-foreground">Designation <span aria-hidden="true" class="text-copper">*</span></label>
+                    <select id="designation" name="designation" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                      ${FACULTY_DESIGNATIONS.map((role) => `<option value="${escapeHtml(role)}" ${role === draft.designation ? "selected" : ""}>${escapeHtml(role)}</option>`).join("")}
+                    </select>
+                  </div>
+                `
+                    : `
+                  <div class="space-y-1.5">
+                    <label for="batch-year" class="block text-sm font-medium text-foreground">Graduation Batch <span aria-hidden="true" class="text-copper">*</span></label>
+                    <select id="batch-year" name="batchYear" class="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                      ${BATCH_YEARS.map((y) => `<option value="${y}" ${String(y) === String(draft.batchYear) ? "selected" : ""}>Batch ${y}</option>`).join("")}
+                    </select>
+                  </div>
+                `
+                }
               </div>
             `
                 : ""
             }
 
             <div class="space-y-1.5">
-              <label for="email" class="block text-sm font-medium text-foreground">College Email <span aria-hidden="true" class="text-copper">*</span></label>
-              <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required value="${escapeHtml(draft.email)}" placeholder="student@college.edu" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+              <label for="email" class="block text-sm font-medium text-foreground">${isFaculty ? "Official Faculty Email" : "College Email"} <span aria-hidden="true" class="text-copper">*</span></label>
+              <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required value="${escapeHtml(draft.email)}" placeholder="${isFaculty ? `faculty@${escapeHtml((facultyCfg.allowedDomains || ["college.edu"])[0])}` : "student@college.edu"}" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
               <p id="err-email" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
               <p id="hint-email" class="text-xs text-muted-foreground">
                 ${
-                  isSignUp
-                    ? "Used for bench reservation confirmations and lab peer reviews."
-                    : "Enter your registered campus email or select a demo builder account."
+                  isFaculty
+                    ? `Accepted official faculty domains: ${escapeHtml(allowedDomainText)}.`
+                    : isSignUp
+                      ? "Used for bench reservation confirmations and lab peer reviews."
+                      : "Enter your registered campus email or select a demo builder account."
                 }
               </p>
             </div>
@@ -248,36 +338,60 @@
                 ? `
               <div class="space-y-1.5">
                 <label for="hardware-focus" class="block text-sm font-medium text-foreground">
-                  Primary Hardware Focus <span class="text-xs font-normal text-muted-foreground">(Optional)</span>
+                  ${isFaculty ? "Research / Lab Advisory Focus" : "Primary Hardware Focus"} <span class="text-xs font-normal text-muted-foreground">(Optional)</span>
                 </label>
-                <input id="hardware-focus" name="focus" type="text" value="${escapeHtml(draft.focus)}" placeholder="e.g. STM32 motor control, KiCad 4-layer PCBs, FPGA DSP" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                <input id="hardware-focus" name="focus" type="text" value="${escapeHtml(draft.focus)}" placeholder="${isFaculty ? "e.g. Embedded control, RF telemetry, power safety sign-offs" : "e.g. STM32 motor control, KiCad 4-layer PCBs, FPGA DSP"}" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
               </div>
 
-              <div class="space-y-3 rounded-xl border border-border bg-background p-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    ${ICONS.shieldCheck("size-4 shrink-0 text-lab")}
-                    <span class="font-heading text-sm font-semibold text-foreground">Student College ID Verification</span>
+              ${
+                isFaculty
+                  ? `
+                <div class="space-y-1.5 rounded-xl border border-border bg-background p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      ${ICONS.shieldCheck("size-4 shrink-0 text-lab")}
+                      <span class="font-heading text-sm font-semibold text-foreground">Faculty Credentials</span>
+                    </div>
+                    <span class="rounded bg-lab-soft px-2 py-0.5 font-mono text-[10px] font-medium text-lab">Email Verified</span>
                   </div>
-                  <span class="rounded bg-copper-soft px-2 py-0.5 font-mono text-[10px] font-medium text-copper">Required</span>
+                  <p class="text-xs leading-relaxed text-muted-foreground">
+                    Faculty accounts are verified via your official institutional email address—no student ID card upload is needed.
+                  </p>
+                  <div class="space-y-1.5 pt-1">
+                    <label for="faculty-id-number" class="block text-sm font-medium text-foreground">Faculty Employee ID <span aria-hidden="true" class="text-copper">*</span></label>
+                    <input id="faculty-id-number" name="facultyIdNumber" type="text" required maxlength="40" value="${escapeHtml(draft.facultyIdNumber)}" placeholder="e.g. FAC-ECE-014" class="id-number-input h-11 w-full rounded-lg border border-input bg-card px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                    <p id="err-faculty-id" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+                  </div>
                 </div>
-                <p class="text-xs leading-relaxed text-muted-foreground">
-                  Upload a clear photo of your valid college ID card so lab coordinators can verify campus enrollment before approving bench access.
-                </p>
+              `
+                  : `
+                <div class="space-y-3 rounded-xl border border-border bg-background p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      ${ICONS.shieldCheck("size-4 shrink-0 text-lab")}
+                      <span class="font-heading text-sm font-semibold text-foreground">Student College ID Verification</span>
+                    </div>
+                    <span class="rounded bg-copper-soft px-2 py-0.5 font-mono text-[10px] font-medium text-copper">Required</span>
+                  </div>
+                  <p class="text-xs leading-relaxed text-muted-foreground">
+                    Upload a clear photo of your valid college ID card so lab coordinators can verify campus enrollment before approving bench access.
+                  </p>
 
-                <div class="space-y-1.5">
-                  <label for="college-id-number" class="block text-sm font-medium text-foreground">College ID / Roll Number <span aria-hidden="true" class="text-copper">*</span></label>
-                  <input id="college-id-number" name="collegeIdNumber" type="text" required maxlength="40" value="${escapeHtml(draft.collegeIdNumber)}" placeholder="e.g. CED23EC042" class="id-number-input h-11 w-full rounded-lg border border-input bg-card px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
-                  <p id="err-college-id" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
-                </div>
+                  <div class="space-y-1.5">
+                    <label for="college-id-number" class="block text-sm font-medium text-foreground">College ID / Roll Number <span aria-hidden="true" class="text-copper">*</span></label>
+                    <input id="college-id-number" name="collegeIdNumber" type="text" required maxlength="40" value="${escapeHtml(draft.collegeIdNumber)}" placeholder="e.g. CED23EC042" class="id-number-input h-11 w-full rounded-lg border border-input bg-card px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                    <p id="err-college-id" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+                  </div>
 
-                <div class="space-y-1.5">
-                  <span class="block text-sm font-medium text-foreground">College ID Card Photo <span aria-hidden="true" class="text-copper">*</span></span>
-                  <input id="id-card-file" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" />
-                  <div id="id-upload-region"></div>
-                  <p id="err-id-image" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+                  <div class="space-y-1.5">
+                    <span class="block text-sm font-medium text-foreground">College ID Card Photo <span aria-hidden="true" class="text-copper">*</span></span>
+                    <input id="id-card-file" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" />
+                    <div id="id-upload-region"></div>
+                    <p id="err-id-image" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+                  </div>
                 </div>
-              </div>
+              `
+              }
             `
                 : ""
             }
@@ -288,8 +402,8 @@
                   isSubmitting
                     ? `<span>${isSignUp ? "Creating Account…" : "Signing In…"}</span>`
                     : isSignUp
-                      ? `<span>Create Account &amp; Open Workbench</span>`
-                      : `<span>Sign In to Lab Workbench</span>${ICONS.arrowRight("size-4")}`
+                      ? `<span>${isFaculty ? "Create Faculty Account &amp; Verify Email" : "Create Account &amp; Open Workbench"}</span>`
+                      : `<span>${isFaculty ? "Sign In with Official Faculty Email" : "Sign In to Lab Workbench"}</span>${ICONS.arrowRight("size-4")}`
                 }
               </button>
               ${
@@ -297,7 +411,7 @@
                   ? `
                 <button type="button" id="google-signin-btn" ${isSubmitting ? "disabled" : ""} class="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60">
                   ${ICONS.shieldCheck("size-4 text-lab")}
-                  <span>Continue with Google</span>
+                  <span>${isFaculty ? "Continue with Official Google Workspace" : "Continue with Google"}</span>
                 </button>
               `
                   : ""
@@ -308,8 +422,8 @@
           <div class="mt-6 border-t border-border/70 pt-5 text-xs text-muted-foreground">
             ${
               isSignUp
-                ? `Already registered in the IEDC lab? <a href="login.html" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Sign in here</a>.`
-                : `New student builder joining the lab? <a href="signup.html" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Create a lab account</a>.`
+                ? `Already registered in the IEDC lab? <a href="login.html${roleSuffix}" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Sign in here</a>.`
+                : `New ${isFaculty ? "faculty mentor" : "student builder"} joining the lab? <a href="signup.html${roleSuffix}" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Create a ${isFaculty ? "faculty" : "lab"} account</a>.`
             }
           </div>
         </section>
@@ -394,6 +508,26 @@
       </div>
     `;
 
+    const roleStudentBtn = document.getElementById("role-student-btn");
+    const roleFacultyBtn = document.getElementById("role-faculty-btn");
+    function switchRole(nextRole) {
+      if (selectedRole === nextRole) return;
+      selectedRole = nextRole;
+      formError = "";
+      try {
+        const nextUrl =
+          nextRole === "faculty"
+            ? `${window.location.pathname}?role=faculty`
+            : window.location.pathname;
+        window.history.replaceState(null, "", nextUrl);
+      } catch {
+        // Ignore
+      }
+      render();
+    }
+    if (roleStudentBtn) roleStudentBtn.addEventListener("click", () => switchRole("student"));
+    if (roleFacultyBtn) roleFacultyBtn.addEventListener("click", () => switchRole("faculty"));
+
     const signOutBtn = document.getElementById("auth-signout-btn");
     if (signOutBtn) {
       signOutBtn.addEventListener("click", async () => {
@@ -436,7 +570,7 @@
         formError = "";
         isSubmitting = true;
         render();
-        const res = await auth.signInWithGoogle();
+        const res = await auth.signInWithGoogle({ expectedRole: selectedRole });
         isSubmitting = false;
         if (res.ok) {
           window.location.href = "profile.html";
@@ -480,6 +614,7 @@
     const emailEl = document.getElementById("email");
     const nameEl = document.getElementById("full-name");
     const collegeIdEl = document.getElementById("college-id-number");
+    const facultyIdEl = document.getElementById("faculty-id-number");
     const idFileEl = document.getElementById("id-card-file");
     const idUploadRegion = document.getElementById("id-upload-region");
     const liveStatus = document.getElementById("auth-live-status");
@@ -620,7 +755,7 @@
       });
     }
 
-    if (isSignUp && idUploadRegion) {
+    if (isSignUp && !isFaculty && idUploadRegion) {
       renderIdUploadBox();
     }
 
@@ -630,11 +765,16 @@
         if (isSubmitting || isProcessingId) return;
         formError = "";
         const nameErr = isSignUp ? validateField("name", nameEl && nameEl.value) : "";
-        const collegeIdErr = isSignUp
-          ? validateField("collegeIdNumber", collegeIdEl && collegeIdEl.value)
-          : "";
+        const collegeIdErr =
+          isSignUp && !isFaculty
+            ? validateField("collegeIdNumber", collegeIdEl && collegeIdEl.value)
+            : "";
+        const facultyIdErr =
+          isSignUp && isFaculty
+            ? validateField("facultyIdNumber", facultyIdEl && facultyIdEl.value)
+            : "";
         const idImageErr =
-          isSignUp && !idCardState.dataUrl
+          isSignUp && !isFaculty && !idCardState.dataUrl
             ? idUploadError || "Upload a clear photo of your college ID card."
             : "";
         const emailErr = validateField("email", emailEl && emailEl.value);
@@ -642,8 +782,12 @@
 
         if (isSignUp) {
           showFieldError("err-name", nameEl, nameErr);
-          showFieldError("err-college-id", collegeIdEl, collegeIdErr);
-          showFieldError("err-id-image", null, idImageErr);
+          if (!isFaculty) {
+            showFieldError("err-college-id", collegeIdEl, collegeIdErr);
+            showFieldError("err-id-image", null, idImageErr);
+          } else {
+            showFieldError("err-faculty-id", facultyIdEl, facultyIdErr);
+          }
         }
         showFieldError("err-email", emailEl, emailErr);
         showFieldError("err-password", pwInput, pwErr);
@@ -661,6 +805,11 @@
         if (pwErr && pwInput) {
           if (liveStatus) liveStatus.textContent = pwErr;
           pwInput.focus();
+          return;
+        }
+        if (facultyIdErr && facultyIdEl) {
+          if (liveStatus) liveStatus.textContent = facultyIdErr;
+          facultyIdEl.focus();
           return;
         }
         if (collegeIdErr && collegeIdEl) {
@@ -682,13 +831,19 @@
         draft.batchYear = String(fd.get("batchYear") || "2027");
         draft.focus = String(fd.get("focus") || "");
         draft.collegeIdNumber = String(fd.get("collegeIdNumber") || "");
+        draft.designation = String(fd.get("designation") || "Faculty Advisor");
+        draft.facultyIdNumber = String(fd.get("facultyIdNumber") || "");
         const submitPayload = isSignUp
           ? {
+              accountType: selectedRole,
               name: fd.get("fullName"),
               email: fd.get("email"),
               password: fd.get("password"),
               department: fd.get("department"),
-              batchYear: Number(fd.get("batchYear")),
+              batchYear:
+                selectedRole === "faculty" ? 2024 : Number(fd.get("batchYear")),
+              designation: fd.get("designation"),
+              facultyIdNumber: fd.get("facultyIdNumber"),
               focus: fd.get("focus"),
               collegeIdNumber: fd.get("collegeIdNumber"),
               idCardImage: idCardState.dataUrl,
@@ -700,7 +855,9 @@
 
         const result = isSignUp
           ? await auth.signUp(submitPayload)
-          : await auth.signIn(submitPayload.email, submitPayload.password);
+          : await auth.signIn(submitPayload.email, submitPayload.password, {
+              expectedRole: selectedRole,
+            });
 
         isSubmitting = false;
 

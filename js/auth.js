@@ -23,6 +23,7 @@
       focus:
         "STM32 motor control, KiCad 4-layer power routing, and ROS2 bridge firmware.",
       clearanceLevel: "Senior Builder",
+      accountType: "student",
       collegeIdNumber: "CED23EC014",
       idVerificationStatus: "Verified",
       githubUrl: "https://github.com/iedc-college",
@@ -39,10 +40,31 @@
       focus:
         "Synchronous MPPT converters, current-sense telemetry, and bench battery characterization.",
       clearanceLevel: "Bench Verified",
+      accountType: "student",
       collegeIdNumber: "CED23EE009",
       idVerificationStatus: "Verified",
       githubUrl: "https://github.com/iedc-college",
       joinedAt: "2024-09-04",
+    },
+    {
+      id: "member-suresh",
+      name: "Dr. Suresh Babu",
+      email: "suresh.babu@college.edu",
+      password: "iedc2026",
+      department: "ECE",
+      batchYear: 2024,
+      role: "Faculty Advisor",
+      designation: "Faculty Advisor",
+      facultyIdNumber: "FAC-ECE-001",
+      accountType: "faculty",
+      facultyApproved: true,
+      emailVerified: true,
+      focus:
+        "Embedded control, robotics safety sign-offs, and student hardware grant mentoring.",
+      clearanceLevel: "Bench Verified",
+      idVerificationStatus: "Not Submitted",
+      githubUrl: "https://github.com/iedc-college",
+      joinedAt: "2024-08-01",
     },
   ];
 
@@ -199,6 +221,54 @@
     }
   }
 
+  function getFacultyConfig() {
+    const cfg = window.IEDC_FACULTY_CONFIG || {};
+    return {
+      allowedDomains: Array.isArray(cfg.allowedDomains)
+        ? cfg.allowedDomains.map((d) => String(d).trim().toLowerCase()).filter(Boolean)
+        : ["college.edu"],
+      allowAcademicTlds: Boolean(cfg.allowAcademicTlds),
+      blockedPublicDomains: Array.isArray(cfg.blockedPublicDomains)
+        ? cfg.blockedPublicDomains.map((d) => String(d).trim().toLowerCase()).filter(Boolean)
+        : ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "proton.me"],
+    };
+  }
+
+  function validateOfficialFacultyEmail(email) {
+    const normalized = String(email || "").trim().toLowerCase();
+    if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      return {
+        ok: false,
+        error: "Enter a valid official faculty email address.",
+      };
+    }
+    const domain = normalized.split("@")[1] || "";
+    const cfg = getFacultyConfig();
+
+    if (cfg.blockedPublicDomains.includes(domain)) {
+      return {
+        ok: false,
+        error: `Personal email domains (@${domain}) cannot be used for faculty access. Use your official college email (${cfg.allowedDomains.map((d) => "@" + d).join(", ")}).`,
+      };
+    }
+
+    const matchesAllowed = cfg.allowedDomains.some(
+      (allowed) => domain === allowed || domain.endsWith("." + allowed)
+    );
+    const matchesAcademicTld =
+      cfg.allowAcademicTlds &&
+      /\.(edu|ac\.in|edu\.in|ac\.uk|edu\.au)$/.test(domain);
+
+    if (!matchesAllowed && !matchesAcademicTld) {
+      return {
+        ok: false,
+        error: `Use an official faculty email ending in ${cfg.allowedDomains.map((d) => "@" + d).join(" or ")}.`,
+      };
+    }
+
+    return { ok: true, email: normalized, domain };
+  }
+
   function buildMemberDocPayload(firebaseUser, overrides) {
     const ov = overrides || {};
     const guestSlugs = Array.isArray(state.guestSavedSlugs)
@@ -213,23 +283,35 @@
       .trim()
       .toLowerCase()
       .slice(0, 160);
+    const accountType = ov.accountType === "faculty" ? "faculty" : "student";
+    const defaultRole =
+      accountType === "faculty"
+        ? String(ov.designation || "Faculty Advisor").trim() || "Faculty Advisor"
+        : "Student Builder";
 
     const payload = {
       uid: firebaseUser.uid,
+      accountType,
       name: baseName.slice(0, 100),
       email: email.length >= 3 ? email : "member@college.edu",
       department: String(ov.department || "ECE").trim().slice(0, 60) || "ECE",
-      batchYear: clampInt(ov.batchYear, 2020, 2040, 2027),
-      role:
-        String(ov.role || "Student Builder").trim().slice(0, 80) ||
-        "Student Builder",
+      batchYear: clampInt(
+        ov.batchYear,
+        2020,
+        2040,
+        accountType === "faculty" ? 2024 : 2027
+      ),
+      role: String(ov.role || defaultRole).trim().slice(0, 80) || defaultRole,
       focus: String(
         ov.focus ||
-          "Prototyping embedded systems and custom PCBs in the campus IEDC hardware lab."
+          (accountType === "faculty"
+            ? "Advising student hardware prototypes, safety reviews, and lab equipment clearance."
+            : "Prototyping embedded systems and custom PCBs in the campus IEDC hardware lab.")
       )
         .trim()
         .slice(0, 400),
       clearanceLevel: "Orientation Pending",
+      facultyApproved: false,
       savedSlugs: Array.from(
         new Set([...(ov.savedSlugs || []), ...guestSlugs])
       ).slice(0, 100),
@@ -240,6 +322,20 @@
     const github = String(ov.githubUrl || "").trim().slice(0, 200);
     if (github) {
       payload.githubUrl = github;
+    }
+
+    if (accountType === "faculty") {
+      const cleanDesig = String(ov.designation || "Faculty Advisor")
+        .trim()
+        .slice(0, 80);
+      if (cleanDesig) payload.designation = cleanDesig;
+      const cleanFacId = String(ov.facultyIdNumber || "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 40);
+      if (cleanFacId) payload.facultyIdNumber = cleanFacId;
+      payload.idVerificationStatus = "Not Submitted";
+      return payload;
     }
 
     const cleanIdNumber = String(ov.collegeIdNumber || "")
@@ -391,7 +487,13 @@
       if (state.guestSavedSlugs.length > 0) {
         commit((prev) => Object.assign({}, prev, { guestSavedSlugs: [] }));
       }
-      return Object.assign({ id: firebaseUser.uid }, payload);
+      return Object.assign(
+        {
+          id: firebaseUser.uid,
+          emailVerified: Boolean(firebaseUser.emailVerified),
+        },
+        payload
+      );
     }
 
     const data = snap.data();
@@ -408,7 +510,13 @@
       data.savedSlugs = merged;
     }
 
-    return Object.assign({ id: firebaseUser.uid }, data);
+    return Object.assign(
+      {
+        id: firebaseUser.uid,
+        emailVerified: Boolean(firebaseUser.emailVerified),
+      },
+      data
+    );
   }
 
   function attachFirestoreSubscriptions(fb, firebaseUser) {
@@ -420,7 +528,17 @@
       (snap) => {
         if (!snap.exists()) return;
         const data = snap.data();
-        cloudUser = Object.assign({ id: firebaseUser.uid }, data);
+        const currentAuthUser =
+          (fb.auth && fb.auth.currentUser) || firebaseUser;
+        cloudUser = Object.assign(
+          {
+            id: firebaseUser.uid,
+            emailVerified: Boolean(
+              currentAuthUser && currentAuthUser.emailVerified
+            ),
+          },
+          data
+        );
         cloudSavedSlugs = Array.isArray(data.savedSlugs) ? data.savedSlugs : [];
         notify();
       },
@@ -500,11 +618,13 @@
             authMod.createUserWithEmailAndPassword,
           signOut: authMod.signOut,
           sendPasswordResetEmail: authMod.sendPasswordResetEmail,
+          sendEmailVerification: authMod.sendEmailVerification,
           GoogleAuthProvider: authMod.GoogleAuthProvider,
           signInWithPopup: authMod.signInWithPopup,
           updateAuthProfile: authMod.updateProfile,
           doc: fsMod.doc,
           getDoc: fsMod.getDoc,
+          getDocs: fsMod.getDocs,
           setDoc: fsMod.setDoc,
           updateDoc: fsMod.updateDoc,
           arrayUnion: fsMod.arrayUnion,
@@ -602,6 +722,7 @@
       department: m.department,
       batchYear: m.batchYear,
       role: m.role,
+      accountType: m.accountType || "student",
       clearanceLevel: m.clearanceLevel,
     }));
   }
@@ -636,8 +757,17 @@
     return state.bookings.filter((b) => b.memberId === user.id);
   }
 
-  async function signIn(email, password) {
+  async function signIn(email, password, options) {
     const normalized = String(email || "").trim().toLowerCase();
+    const opts = options || {};
+    const expectedRole = opts.expectedRole === "faculty" ? "faculty" : "student";
+
+    if (expectedRole === "faculty") {
+      const domainCheck = validateOfficialFacultyEmail(normalized);
+      if (!domainCheck.ok) {
+        return { ok: false, error: domainCheck.error };
+      }
+    }
 
     if (cloudConfigured) {
       await readyPromise;
@@ -654,6 +784,22 @@
           String(password || "")
         );
         const profile = await ensureMemberProfileDoc(fbServices, cred.user);
+        if (
+          expectedRole === "faculty" &&
+          profile.accountType !== "faculty"
+        ) {
+          await fbServices.signOut(fbServices.auth);
+          clearCloudListeners();
+          cloudUser = null;
+          cloudSavedSlugs = [];
+          cloudBookings = [];
+          notify();
+          return {
+            ok: false,
+            error:
+              "This email is registered as a Student Builder account. Switch to the Student tab to sign in.",
+          };
+        }
         cloudUser = profile;
         cloudSavedSlugs = Array.isArray(profile.savedSlugs)
           ? profile.savedSlugs
@@ -679,6 +825,13 @@
           "No lab member account matches that email address. Create a new account or try a demo builder account below.",
       };
     }
+    if (expectedRole === "faculty" && match.accountType !== "faculty") {
+      return {
+        ok: false,
+        error:
+          "This email is registered as a Student Builder account. Switch to the Student tab to sign in.",
+      };
+    }
     if (match.password !== password) {
       return {
         ok: false,
@@ -690,7 +843,10 @@
     return { ok: true, member: match };
   }
 
-  async function signInWithGoogle() {
+  async function signInWithGoogle(options) {
+    const opts = options || {};
+    const expectedRole = opts.expectedRole === "faculty" ? "faculty" : "student";
+
     if (!cloudConfigured) {
       return {
         ok: false,
@@ -708,7 +864,31 @@
     try {
       const provider = new fbServices.GoogleAuthProvider();
       const cred = await fbServices.signInWithPopup(fbServices.auth, provider);
-      const profile = await ensureMemberProfileDoc(fbServices, cred.user);
+      const email = String((cred.user && cred.user.email) || "")
+        .trim()
+        .toLowerCase();
+
+      if (expectedRole === "faculty") {
+        const domainCheck = validateOfficialFacultyEmail(email);
+        if (!domainCheck.ok) {
+          await fbServices.signOut(fbServices.auth);
+          return { ok: false, error: domainCheck.error };
+        }
+      }
+
+      const profile = await ensureMemberProfileDoc(fbServices, cred.user, {
+        accountType: expectedRole,
+      });
+
+      if (expectedRole === "faculty" && profile.accountType !== "faculty") {
+        await fbServices.signOut(fbServices.auth);
+        return {
+          ok: false,
+          error:
+            "This Google account is registered as a Student profile. Switch to the Student tab to sign in.",
+        };
+      }
+
       cloudUser = profile;
       cloudSavedSlugs = Array.isArray(profile.savedSlugs)
         ? profile.savedSlugs
@@ -780,6 +960,14 @@
 
   async function signUp(input) {
     const normalized = String(input.email || "").trim().toLowerCase();
+    const accountType = input.accountType === "faculty" ? "faculty" : "student";
+
+    if (accountType === "faculty") {
+      const domainCheck = validateOfficialFacultyEmail(normalized);
+      if (!domainCheck.ok) {
+        return { ok: false, error: domainCheck.error };
+      }
+    }
 
     if (cloudConfigured) {
       await readyPromise;
@@ -799,12 +987,25 @@
         if (displayName) {
           await fbServices.updateAuthProfile(cred.user, { displayName });
         }
+        if (
+          accountType === "faculty" &&
+          typeof fbServices.sendEmailVerification === "function"
+        ) {
+          try {
+            await fbServices.sendEmailVerification(cred.user);
+          } catch {
+            // Non-fatal if email delivery rate-limited; user can resend in profile
+          }
+        }
         const profile = await ensureMemberProfileDoc(fbServices, cred.user, {
+          accountType,
           name: displayName,
           email: normalized,
           department: input.department,
           batchYear: input.batchYear,
           focus: input.focus,
+          designation: input.designation,
+          facultyIdNumber: input.facultyIdNumber,
           collegeIdNumber: input.collegeIdNumber,
           idCardImage: input.idCardImage,
         });
@@ -842,24 +1043,54 @@
     const hasIdEvidence =
       cleanIdNumber.length >= 2 && isValidIdDataUrl(cleanIdImage);
 
-    const newMember = {
-      id: "member-" + Date.now().toString(36),
-      name: String(input.name || "").trim(),
-      email: normalized,
-      password: String(input.password || ""),
-      department: String(input.department || "").trim() || "ECE",
-      batchYear: Number(input.batchYear) || 2027,
-      role: "Student Builder",
-      focus:
-        String(input.focus || "").trim() ||
-        "Prototyping embedded systems and custom PCBs in the campus IEDC hardware lab.",
-      clearanceLevel: "Orientation Pending",
-      collegeIdNumber: cleanIdNumber,
-      idCardImage: hasIdEvidence ? cleanIdImage : "",
-      idVerificationStatus: hasIdEvidence ? "Pending Review" : "Not Submitted",
-      idSubmittedAt: hasIdEvidence ? new Date().toISOString() : "",
-      joinedAt: new Date().toISOString().slice(0, 10),
-    };
+    const newMember =
+      accountType === "faculty"
+        ? {
+            id: "member-" + Date.now().toString(36),
+            accountType: "faculty",
+            name: String(input.name || "").trim(),
+            email: normalized,
+            password: String(input.password || ""),
+            department: String(input.department || "").trim() || "ECE",
+            batchYear: 2024,
+            role:
+              String(input.designation || "").trim() || "Faculty Advisor",
+            designation:
+              String(input.designation || "").trim() || "Faculty Advisor",
+            facultyIdNumber: String(input.facultyIdNumber || "")
+              .trim()
+              .toUpperCase()
+              .slice(0, 40),
+            facultyApproved: false,
+            emailVerified: false,
+            focus:
+              String(input.focus || "").trim() ||
+              "Advising student hardware prototypes, safety reviews, and lab equipment clearance.",
+            clearanceLevel: "Orientation Pending",
+            idVerificationStatus: "Not Submitted",
+            joinedAt: new Date().toISOString().slice(0, 10),
+          }
+        : {
+            id: "member-" + Date.now().toString(36),
+            accountType: "student",
+            name: String(input.name || "").trim(),
+            email: normalized,
+            password: String(input.password || ""),
+            department: String(input.department || "").trim() || "ECE",
+            batchYear: Number(input.batchYear) || 2027,
+            role: "Student Builder",
+            focus:
+              String(input.focus || "").trim() ||
+              "Prototyping embedded systems and custom PCBs in the campus IEDC hardware lab.",
+            clearanceLevel: "Orientation Pending",
+            collegeIdNumber: cleanIdNumber,
+            idCardImage: hasIdEvidence ? cleanIdImage : "",
+            idVerificationStatus: hasIdEvidence
+              ? "Pending Review"
+              : "Not Submitted",
+            idSubmittedAt: hasIdEvidence ? new Date().toISOString() : "",
+            joinedAt: new Date().toISOString().slice(0, 10),
+          };
 
     commit((prev) => {
       const nextSaved = Object.assign({}, prev.savedByMember);
@@ -1269,6 +1500,181 @@
     return { ok: true };
   }
 
+  async function resendVerificationEmail() {
+    if (!cloudConfigured) {
+      return {
+        ok: true,
+        message: "Verification email preview is active in Local Demo Mode.",
+      };
+    }
+    await readyPromise;
+    const current = fbServices && fbServices.auth && fbServices.auth.currentUser;
+    if (!current || !fbServices.sendEmailVerification) {
+      return { ok: false, error: "Sign in first to send a verification email." };
+    }
+    try {
+      await fbServices.sendEmailVerification(current);
+      return {
+        ok: true,
+        message: `Verification link sent to ${current.email}. Check your inbox and spam folder.`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: formatFirebaseError(err, "Unable to send verification email."),
+      };
+    }
+  }
+
+  async function refreshAuthSession() {
+    if (!cloudConfigured) {
+      const u = getUser();
+      return { ok: true, emailVerified: Boolean(u && u.emailVerified) };
+    }
+    await readyPromise;
+    const current = fbServices && fbServices.auth && fbServices.auth.currentUser;
+    if (!current) {
+      return { ok: false, error: "No active Firebase session." };
+    }
+    try {
+      await current.reload();
+      if (cloudUser) {
+        cloudUser = Object.assign({}, cloudUser, {
+          emailVerified: Boolean(current.emailVerified),
+        });
+        notify();
+      }
+      return { ok: true, emailVerified: Boolean(current.emailVerified) };
+    } catch (err) {
+      return {
+        ok: false,
+        error: formatFirebaseError(err, "Unable to refresh auth status."),
+      };
+    }
+  }
+
+  async function listPendingStudentVerifications() {
+    const user = getUser();
+    if (!user || user.accountType !== "faculty") {
+      return { ok: false, error: "Faculty account required.", students: [] };
+    }
+
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) {
+        return { ok: false, error: "Firebase SDK not ready.", students: [] };
+      }
+      if (!user.emailVerified) {
+        return {
+          ok: false,
+          needsEmailVerification: true,
+          error: "Verify your official faculty email address before reviewing student ID cards.",
+          students: [],
+        };
+      }
+      try {
+        const q = fbServices.query(
+          fbServices.collection(fbServices.db, "users"),
+          fbServices.where("idVerificationStatus", "==", "Pending Review")
+        );
+        const snapshot = await fbServices.getDocs(q);
+        const students = [];
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (!d.accountType || d.accountType === "student") {
+            students.push(Object.assign({ id: docSnap.id }, d));
+          }
+        });
+        students.sort((a, b) =>
+          String(b.idSubmittedAt || "").localeCompare(String(a.idSubmittedAt || ""))
+        );
+        return { ok: true, students };
+      } catch (err) {
+        const code = (err && err.code) || "";
+        return {
+          ok: false,
+          needsApproval: code === "permission-denied",
+          error:
+            code === "permission-denied"
+              ? "Your faculty account is waiting for coordinator approval in Firestore (set facultyApproved: true on your user document or add your email to facultyAllowlist)."
+              : formatFirebaseError(err, "Failed to load pending student verifications."),
+          students: [],
+        };
+      }
+    }
+
+    const students = state.members.filter(
+      (m) =>
+        (!m.accountType || m.accountType === "student") &&
+        m.idVerificationStatus === "Pending Review"
+    );
+    return { ok: true, students };
+  }
+
+  async function reviewStudentIdVerification(studentUid, input) {
+    const user = getUser();
+    if (!user || user.accountType !== "faculty") {
+      return { ok: false, error: "Faculty account required." };
+    }
+    const decision =
+      input && input.decision === "Verified" ? "Verified" : "Rejected";
+    const cleanNote = String((input && input.note) || "")
+      .trim()
+      .slice(0, 240);
+    const nowIso = new Date().toISOString();
+
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) {
+        return { ok: false, error: "Firebase SDK not ready." };
+      }
+      try {
+        const targetRef = fbServices.doc(fbServices.db, "users", studentUid);
+        const targetSnap = await fbServices.getDoc(targetRef);
+        if (!targetSnap.exists()) {
+          return { ok: false, error: "Student record not found." };
+        }
+        const existingData = targetSnap.data();
+        const nextClearance =
+          decision === "Verified"
+            ? "Bench Verified"
+            : existingData.clearanceLevel || "Orientation Pending";
+
+        await fbServices.updateDoc(targetRef, {
+          idVerificationStatus: decision,
+          clearanceLevel: nextClearance,
+          idReviewNote: cleanNote,
+          idReviewedBy: String(user.email || user.uid).slice(0, 160),
+          idReviewedAt: nowIso,
+          updatedAt: nowIso,
+        });
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to save ID review decision."),
+        };
+      }
+    }
+
+    commit((prev) => ({
+      ...prev,
+      members: prev.members.map((m) =>
+        m.id === studentUid
+          ? Object.assign({}, m, {
+              idVerificationStatus: decision,
+              clearanceLevel:
+                decision === "Verified" ? "Bench Verified" : m.clearanceLevel,
+              idReviewNote: cleanNote,
+              idReviewedBy: user.email || user.id,
+              idReviewedAt: nowIso,
+            })
+          : m
+      ),
+    }));
+    return { ok: true };
+  }
+
   function subscribe(fn) {
     listeners.add(fn);
     return function unsubscribe() {
@@ -1281,6 +1687,8 @@
     isReady,
     ready,
     getCloudError,
+    getFacultyConfig,
+    validateOfficialFacultyEmail,
     getUser,
     getDemoAccounts,
     getSavedSlugs,
@@ -1290,12 +1698,16 @@
     signIn,
     signInWithGoogle,
     sendPasswordReset,
+    resendVerificationEmail,
+    refreshAuthSession,
     signInDemo,
     signUp,
     signOut,
     updateProfile,
     submitIdVerification,
     compressIdCardImage,
+    listPendingStudentVerifications,
+    reviewStudentIdVerification,
     isSaved,
     toggleSavedBuild,
     addSubmittedBuild,

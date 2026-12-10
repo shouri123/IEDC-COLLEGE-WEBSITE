@@ -229,6 +229,18 @@
     }
   }
 
+  .faculty-review-card {
+    display: grid;
+    gap: 1rem;
+  }
+
+  @media (min-width: 768px) {
+    .faculty-review-card {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+
   @media (max-width: 639px) {
     input[type="search"],
     input[type="text"],
