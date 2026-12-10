@@ -900,35 +900,26 @@ dialog.lab-dialog::backdrop {
   .hero-studio-grid {
     grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
     align-items: center;
-    justify-content: start;
-    gap: 2rem;
+    gap: 2.5rem;
+    max-width: 94rem;
+    margin-inline: auto;
   }
   .hero-copy-col {
-    justify-self: start;
     width: 100%;
-    max-width: 34.5rem;
-    padding-left: 0.875rem;
+    max-width: none;
+    padding-left: 0;
   }
   .hero-specimen-col {
-    justify-self: start;
     width: 100%;
-    max-width: 45.5rem;
+    max-width: none;
     padding-right: 0;
+    justify-self: stretch;
   }
 }
 
 @media (min-width: 1280px) {
   .hero-studio-grid {
-    grid-template-columns: minmax(0, 34.5rem) minmax(0, 1fr);
-    gap: 2.25rem;
-  }
-  .hero-copy-col {
-    max-width: 34.5rem;
-    padding-left: 1.25rem;
-  }
-  .hero-specimen-col {
-    max-width: 45.5rem;
-    padding-right: 0;
+    gap: 3rem;
   }
 }
 
@@ -1136,7 +1127,7 @@ dialog.lab-dialog::backdrop {
   .hero-section-shell {
     gap: 2.5rem;
     padding-block: 3.25rem;
-    padding-inline: 1.25rem;
+    padding-inline: 2.5rem;
   }
   .section-shell {
     padding-block: 5.5rem;
@@ -1144,15 +1135,10 @@ dialog.lab-dialog::backdrop {
   }
 }
 
-@media (min-width: 1200px) {
-  .hero-section-shell {
-    padding-inline: 1.5rem;
-  }
-}
-
 @media (min-width: 1280px) {
   .hero-section-shell {
-    padding-inline: 1.75rem;
+    gap: 3rem;
+    padding-inline: 3rem;
   }
 }
 
