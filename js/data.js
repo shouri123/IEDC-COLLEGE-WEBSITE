@@ -106,6 +106,7 @@
     navLinks: [
       { href: "index.html#selected", label: "Selected Work", key: "selected" },
       { href: "index.html#works", label: "All Builds", key: "works" },
+      { href: "products.html", label: "Products", key: "products" },
       { href: "index.html#capabilities", label: "Capabilities", key: "capabilities" },
       { href: "index.html#people", label: "People", key: "people" },
       { href: "lab.html", label: "Lab & Submit", key: "lab" },
@@ -680,6 +681,12 @@
       year: 2026,
       semester: "S8 ECE & ME",
       status: "Award Winner",
+      projectType: "normal",
+      academicReview: {
+        stage: "Academic Evaluation & Review",
+        outcome: "Portfolio & Showcase Archive",
+        track: "Research & Capstone",
+      },
       featured: true,
       primaryPlatform: "Jetson Orin Nano + STM32F4",
       coverImage: "images/projects/autonomous-warehouse-rover.jpg",
@@ -833,6 +840,25 @@
       year: 2026,
       semester: "S6 ECE",
       status: "Deployed",
+      projectType: "commercial",
+      product: {
+        sku: "IEDC-PRD-101",
+        productTitle: "VayuMesh Campus Air Quality Node",
+        priceInr: 4850,
+        unitLabel: "per assembled node",
+        stockCount: 8,
+        availability: "In Stock",
+        validationStatus: "Commercial Validated",
+        listingStage: "Live for Buyers",
+        leadTime: "Ships in 2–3 days",
+        warranty: "6-month IEDC lab replacement warranty",
+        minOrderQty: 1,
+        highlights: [
+          "Pre-flashed LoRaWAN IN865 firmware & ChirpStack provisioning",
+          "IP65 ASA enclosure with 18650 solar MPPT harvester included",
+          "Calibrated Sensirion SPS30 PM2.5 + BME680 VOC sensing",
+        ],
+      },
       primaryPlatform: "ESP32-S3 + SX1262",
       coverImage: "images/projects/lorawan-air-quality-node.jpg",
       galleryImages: [
@@ -917,6 +943,12 @@
       year: 2025,
       semester: "S7 ECE",
       status: "Prototype",
+      projectType: "normal",
+      academicReview: {
+        stage: "Academic Evaluation & Review",
+        outcome: "Portfolio & Showcase Archive",
+        track: "VLSI Lab Study",
+      },
       primaryPlatform: "Xilinx Artix-7 XC7A35T",
       coverImage: "images/projects/artix7-fpga-dsp-analyzer.jpg",
       galleryImages: [
@@ -1030,6 +1062,25 @@
       year: 2025,
       semester: "S8 EEE",
       status: "Deployed",
+      projectType: "commercial",
+      product: {
+        sku: "IEDC-PRD-102",
+        productTitle: "HeliosSync 400W MPPT Solar Controller",
+        priceInr: 6400,
+        unitLabel: "per power controller",
+        stockCount: 4,
+        availability: "In Stock",
+        validationStatus: "Commercial Validated",
+        listingStage: "Live for Buyers",
+        leadTime: "Ready for lab pickup / dispatch",
+        warranty: "1-year bench power stage support",
+        minOrderQty: 1,
+        highlights: [
+          "2 oz FR4 board with CNC-milled aluminum thermal heatsink",
+          "97.4% peak synchronous GaN buck-boost efficiency (12–60V DC)",
+          "Isolated RS-485 Modbus telemetry ready for microgrids",
+        ],
+      },
       primaryPlatform: "STM32G474RE",
       coverImage: "images/projects/mppt-solar-micro-inverter.jpg",
       galleryImages: [
@@ -1114,6 +1165,12 @@
       year: 2025,
       semester: "S6 BME & ECE",
       status: "Award Winner",
+      projectType: "normal",
+      academicReview: {
+        stage: "Academic Evaluation & Review",
+        outcome: "Portfolio & Showcase Archive",
+        track: "Biomedical Research",
+      },
       primaryPlatform: "Raspberry Pi RP2040",
       coverImage: "images/projects/emg-bionic-prosthetic-hand.jpg",
       galleryImages: [
@@ -1226,6 +1283,25 @@
       year: 2024,
       semester: "S7 ME & ECE",
       status: "Deployed",
+      projectType: "commercial",
+      product: {
+        sku: "IEDC-PRD-103",
+        productTitle: "TraceMill Desktop PCB Isolation Router Kit",
+        priceInr: 14900,
+        unitLabel: "per complete kit",
+        stockCount: 2,
+        availability: "Made to Order",
+        validationStatus: "Commercial Validated",
+        listingStage: "Live for Buyers",
+        leadTime: "Built to order · 7–10 days",
+        warranty: "6-month controller & spindle support",
+        minOrderQty: 1,
+        highlights: [
+          "Pre-wired STM32F411 grblHAL board + TMC2209 silent drivers",
+          "0.25 mm isolation trace clearance with electrical auto-probe",
+          "2040 V-slot frame, 12,000 RPM BLDC spindle & V-bit starter pack",
+        ],
+      },
       primaryPlatform: "STM32F411 + grblHAL",
       coverImage: "images/projects/stm32-cnc-pcb-mill.jpg",
       galleryImages: [
@@ -1303,6 +1379,12 @@
       year: 2024,
       semester: "S5 CSE & ECE",
       status: "Prototype",
+      projectType: "normal",
+      academicReview: {
+        stage: "Academic Evaluation & Review",
+        outcome: "Portfolio & Showcase Archive",
+        track: "Robotics Lab Study",
+      },
       primaryPlatform: "Raspberry Pi 5 + ESP32",
       coverImage: "images/projects/vision-sorting-arm.jpg",
       galleryImages: [
@@ -1371,6 +1453,55 @@
     },
   ];
 
+  const COMMERCIAL_WORKFLOW_STEPS = [
+    {
+      step: "01",
+      title: "Students & Projects",
+      detail: "Student innovators initiate and submit a hardware build dossier.",
+    },
+    {
+      step: "02",
+      title: "Project Classification",
+      detail: "Route Academic builds to Portfolio Archive or Commercial builds to Products.",
+    },
+    {
+      step: "03",
+      title: "Commercial Validation",
+      detail: "Bench verification, safety clearance, and SKU assignment under Commercial Projects.",
+    },
+    {
+      step: "04",
+      title: "Product Specs & Pricing",
+      detail: "Set unit pricing, live stock inventory, lead time, and warranty coverage.",
+    },
+    {
+      step: "05",
+      title: "Live Listing & Sale",
+      detail: "Published to the Products Marketplace where buyers place verified orders.",
+    },
+  ];
+
+  function formatPriceInr(amount) {
+    const num = Number(amount) || 0;
+    try {
+      return "₹" + num.toLocaleString("en-IN");
+    } catch {
+      return "₹" + String(num);
+    }
+  }
+
+  function getCommercialProducts(projects) {
+    const list = projects || HARDWARE_PROJECTS;
+    return list.filter(
+      (p) => p && p.projectType === "commercial" && p.product
+    );
+  }
+
+  function getNormalProjects(projects) {
+    const list = projects || HARDWARE_PROJECTS;
+    return list.filter((p) => !p.projectType || p.projectType !== "commercial");
+  }
+
   function getProjectBySlug(slug, projects) {
     const list = projects || HARDWARE_PROJECTS;
     return list.find((p) => p.slug === slug);
@@ -1433,12 +1564,17 @@
     const domain = filters.domain || "All";
     const year = filters.year || "All";
     const status = filters.status || "All";
+    const projectType = filters.projectType || "All";
     const sort = filters.sort || "newest";
 
     const filtered = list.filter((project) => {
       if (domain !== "All" && project.domain !== domain) return false;
       if (year !== "All" && project.year !== Number(year)) return false;
       if (status !== "All" && project.status !== status) return false;
+      if (projectType !== "All") {
+        const type = project.projectType === "commercial" ? "commercial" : "normal";
+        if (type !== projectType) return false;
+      }
       if (!query) return true;
 
       const haystack = [
@@ -1471,10 +1607,14 @@
   window.IEDC = Object.assign(window.IEDC || {}, {
     HARDWARE_DOMAINS,
     PIPELINE_STAGES,
+    COMMERCIAL_WORKFLOW_STEPS,
     STAGE_GATES,
     SUBMISSION_STEPS,
     siteConfig,
     HARDWARE_PROJECTS,
+    formatPriceInr,
+    getCommercialProducts,
+    getNormalProjects,
     getProjectBySlug,
     getFeaturedProject,
     getSelectedProjects,

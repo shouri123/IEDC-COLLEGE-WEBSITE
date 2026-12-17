@@ -212,6 +212,32 @@
       </div>
 
       <aside class="flex flex-col gap-4 lg:col-span-4">
+        ${
+          project.projectType === "commercial" && project.product
+            ? `
+          <div class="flex flex-col gap-3 rounded-xl border border-copper/35 bg-copper-soft/50 p-5 shadow-2xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-[0.6875rem] font-semibold uppercase tracking-wider text-copper">Commercial Product Listing</span>
+              <span class="rounded-xs border border-border bg-card px-2 py-0.5 font-mono text-[0.6875rem] text-foreground">${escapeHtml(project.product.sku)}</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-heading text-2xl font-bold tabular-nums text-foreground">₹${escapeHtml(Number(project.product.priceInr || 0).toLocaleString("en-IN"))}</span>
+              <span class="font-mono text-xs font-medium text-lab">${escapeHtml(project.product.availability === "In Stock" ? `${project.product.stockCount} in stock` : project.product.availability)}</span>
+            </div>
+            <p class="text-xs text-muted-foreground">${escapeHtml(project.product.leadTime || "Lab validated hardware")} · ${escapeHtml(project.product.warranty || "IEDC support")}</p>
+            <a href="products.html?buy=${encodeURIComponent(project.slug)}" class="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors hover:bg-lab">
+              ${ICONS.shoppingBag("size-3.5")}
+              <span>Order Product in Marketplace</span>
+            </a>
+          </div>
+        `
+            : `
+          <div class="flex flex-col gap-1.5 rounded-xl border border-border bg-background/75 p-4">
+            <span class="font-mono text-[0.6875rem] font-medium uppercase tracking-wider text-lab">Academic Evaluation &amp; Archive</span>
+            <p class="text-xs text-muted-foreground">${escapeHtml((project.academicReview && project.academicReview.outcome) || "Non-Commercial Student Repository & Showcase")}</p>
+          </div>
+        `
+        }
         <div class="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-2xs">
           <h2 class="font-heading text-base font-semibold text-foreground">Key Specifications</h2>
           <div class="rounded-md border border-border bg-background px-3 py-2">

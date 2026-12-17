@@ -1048,6 +1048,7 @@
   // Works Gallery (#works)
   const DOMAIN_TABS = ["All", ...HARDWARE_DOMAINS];
   const STATUS_OPTIONS = ["All", "Award Winner", "Deployed", "Prototype"];
+  const TYPE_OPTIONS = ["All", "normal", "commercial"];
   const params = new URLSearchParams(window.location.search);
 
   function getAllGalleryProjects() {
@@ -1068,6 +1069,9 @@
     status: STATUS_OPTIONS.includes(params.get("status"))
       ? params.get("status")
       : "All",
+    projectType: TYPE_OPTIONS.includes(params.get("type"))
+      ? params.get("type")
+      : "All",
     query: params.get("q") || "",
     sort: params.get("sort") === "alpha" ? "alpha" : "newest",
   };
@@ -1078,6 +1082,7 @@
   const searchClearBtn = document.getElementById("search-clear");
   const yearSelect = document.getElementById("year-filter");
   const statusSelect = document.getElementById("status-filter");
+  const typeSelect = document.getElementById("type-filter");
   const sortSelect = document.getElementById("sort-filter");
   const resetBtn = document.getElementById("reset-filters");
   const activeFiltersEl = document.getElementById("active-filters");
@@ -1091,6 +1096,7 @@
     if (state.domain !== "All") qs.set("domain", state.domain);
     if (state.year !== "All") qs.set("year", String(state.year));
     if (state.status !== "All") qs.set("status", state.status);
+    if (state.projectType !== "All") qs.set("type", state.projectType);
     if (state.query.trim()) qs.set("q", state.query.trim());
     if (state.sort !== "newest") qs.set("sort", state.sort);
 
@@ -1119,6 +1125,7 @@
       yearSelect.value = state.year === "All" ? "All" : String(state.year);
     }
     if (statusSelect) statusSelect.value = state.status;
+    if (typeSelect) typeSelect.value = state.projectType;
     if (sortSelect) sortSelect.value = state.sort;
     if (searchInput && searchInput.value !== state.query) {
       searchInput.value = state.query;
@@ -1181,6 +1188,7 @@
       state.domain !== "All" ||
       state.year !== "All" ||
       state.status !== "All" ||
+      state.projectType !== "All" ||
       state.query.trim().length > 0;
 
     if (resetBtn) resetBtn.classList.toggle("hidden", !hasFilters);
@@ -1201,6 +1209,14 @@
         chips.push({ key: "year", label: `Cohort: ${state.year}` });
       if (state.status !== "All")
         chips.push({ key: "status", label: `Status: ${state.status}` });
+      if (state.projectType !== "All")
+        chips.push({
+          key: "projectType",
+          label:
+            state.projectType === "commercial"
+              ? "Type: Commercial Products"
+              : "Type: Normal / Academic",
+        });
       if (state.query.trim())
         chips.push({ key: "query", label: `Search: “${state.query.trim()}”` });
 
@@ -1235,6 +1251,7 @@
               if (key === "domain") state.domain = "All";
               if (key === "year") state.year = "All";
               if (key === "status") state.status = "All";
+              if (key === "projectType") state.projectType = "All";
               if (key === "query") state.query = "";
               syncUrl();
               renderGallery();
@@ -1299,6 +1316,7 @@
     state.domain = "All";
     state.year = "All";
     state.status = "All";
+    state.projectType = "All";
     state.query = "";
     state.sort = "newest";
     if (searchInput) searchInput.value = "";
@@ -1337,6 +1355,14 @@
   if (statusSelect) {
     statusSelect.addEventListener("change", (e) => {
       state.status = e.target.value;
+      syncUrl();
+      renderGallery();
+    });
+  }
+
+  if (typeSelect) {
+    typeSelect.addEventListener("change", (e) => {
+      state.projectType = e.target.value;
       syncUrl();
       renderGallery();
     });

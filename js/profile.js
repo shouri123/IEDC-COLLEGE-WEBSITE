@@ -175,6 +175,8 @@
     const savedProjects = allProjects.filter((p) => savedSlugs.includes(p.slug));
     const submittedBuilds = auth.getSubmittedBuilds();
     const bookings = auth.getBookings();
+    const productOrders = auth.getProductOrders ? auth.getProductOrders() : [];
+    const formatPriceInr = (window.IEDC && window.IEDC.formatPriceInr) || ((n) => `₹${Number(n || 0)}`);
     const isFaculty = user.accountType === "faculty";
 
     if (!isFaculty && activeTab === "reviews") {
@@ -571,30 +573,65 @@
             <h2 class="mb-4 font-heading text-lg font-semibold">Publish a New Prototype Dossier</h2>
             <div id="profile-submit-mount"></div>
           </section>
-          <section class="rounded-2xl border border-border/90 bg-card p-6 lg:col-span-5">
-            <h2 class="mb-4 font-heading text-lg font-semibold">Your Published Submissions (${submittedBuilds.length})</h2>
-            ${
-              submittedBuilds.length === 0
-                ? `<p class="text-sm text-muted-foreground">No custom builds submitted from this browser yet. Use the form on the left to publish one live.</p>`
-                : `<ul class="space-y-3">
-                  ${submittedBuilds
-                    .map(
-                      (b) => `
-                    <li class="rounded-xl border border-border bg-background p-3.5">
-                      <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                          <a href="project.html?slug=${encodeURIComponent(b.slug)}" class="block truncate font-heading text-sm font-semibold hover:text-lab">${escapeHtml(b.title)}</a>
-                          <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(b.domain)} · ${escapeHtml(b.primaryPlatform)}</p>
+          <div class="space-y-6 lg:col-span-5">
+            <section class="rounded-2xl border border-border/90 bg-card p-6">
+              <h2 class="mb-4 font-heading text-lg font-semibold">Your Published Submissions (${submittedBuilds.length})</h2>
+              ${
+                submittedBuilds.length === 0
+                  ? `<p class="text-sm text-muted-foreground">No custom builds submitted from this browser yet. Use the form on the left to publish one live.</p>`
+                  : `<ul class="space-y-3">
+                    ${submittedBuilds
+                      .map((b) => {
+                        const isComm = b.projectType === "commercial";
+                        const prodBadge = isComm
+                          ? `<span class="mt-1 inline-flex items-center gap-1 rounded-xs border border-lab/30 bg-lab-soft/40 px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">Commercial · ${escapeHtml(formatPriceInr((b.product && b.product.priceInr) || 0))}</span>`
+                          : `<span class="mt-1 inline-flex items-center rounded-xs border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">Normal / Academic</span>`;
+                        return `
+                      <li class="rounded-xl border border-border bg-background p-3.5">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="min-w-0">
+                            <a href="project.html?slug=${encodeURIComponent(b.slug)}" class="block truncate font-heading text-sm font-semibold hover:text-lab">${escapeHtml(b.title)}</a>
+                            <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(b.domain)} · ${escapeHtml(b.primaryPlatform)}</p>
+                            ${prodBadge}
+                          </div>
+                          <button type="button" data-delete-build="${escapeHtml(b.slug)}" aria-label="Delete ${escapeHtml(b.title)}" class="inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-destructive">${ICONS.trash2("size-3.5")}</button>
                         </div>
-                        <button type="button" data-delete-build="${escapeHtml(b.slug)}" aria-label="Delete ${escapeHtml(b.title)}" class="inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-destructive">${ICONS.trash2("size-3.5")}</button>
-                      </div>
-                    </li>
-                  `
-                    )
-                    .join("")}
-                </ul>`
-            }
-          </section>
+                      </li>
+                    `;
+                      })
+                      .join("")}
+                  </ul>`
+              }
+            </section>
+            <section class="rounded-2xl border border-border/90 bg-card p-6">
+              <div class="mb-4 flex items-center justify-between gap-2">
+                <h2 class="font-heading text-lg font-semibold">Product Orders (${productOrders.length})</h2>
+                <a href="products.html" class="font-mono text-[11px] text-lab hover:underline">Marketplace →</a>
+              </div>
+              ${
+                productOrders.length === 0
+                  ? `<p class="text-sm text-muted-foreground">No commercial product reservations placed yet. Browse <a href="products.html" class="font-medium text-lab underline underline-offset-4">Products</a> to reserve a unit.</p>`
+                  : `<ul class="space-y-3">
+                    ${productOrders
+                      .map(
+                        (ord) => `
+                      <li class="rounded-xl border border-border bg-background p-3.5">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="min-w-0">
+                            <p class="font-mono text-[11px] font-semibold text-lab">${escapeHtml(ord.id)} · ${escapeHtml(ord.sku || "")}</p>
+                            <a href="project.html?slug=${encodeURIComponent(ord.slug)}" class="block truncate font-heading text-sm font-semibold hover:text-lab">${escapeHtml(ord.productTitle)}</a>
+                            <p class="mt-0.5 font-mono text-[11px] text-muted-foreground">Qty ${escapeHtml(String(ord.quantity))} · ${escapeHtml(formatPriceInr(ord.totalInr))}</p>
+                          </div>
+                          <button type="button" data-cancel-product-order="${escapeHtml(ord.id)}" class="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-sm border border-border px-2 text-xs text-muted-foreground hover:text-destructive">Cancel</button>
+                        </div>
+                      </li>
+                    `
+                      )
+                      .join("")}
+                  </ul>`
+              }
+            </section>
+          </div>
         </div>
       `;
     } else if (activeTab === "bookings") {
@@ -808,6 +845,17 @@
           btn.getAttribute("data-cancel-booking") || ""
         );
         render();
+      });
+    });
+
+    root.querySelectorAll("[data-cancel-product-order]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (auth.cancelProductOrder) {
+          auth.cancelProductOrder(
+            btn.getAttribute("data-cancel-product-order") || ""
+          );
+          render();
+        }
       });
     });
 

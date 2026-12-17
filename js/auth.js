@@ -113,6 +113,8 @@
       },
       guestSavedSlugs: [],
       submittedBuilds: [],
+      productOrders: [],
+      productStockDelta: {},
       bookings: SEEDED_BOOKINGS.slice(),
       componentRequests: [
         {
@@ -151,6 +153,13 @@
         submittedBuilds: Array.isArray(parsed.submittedBuilds)
           ? parsed.submittedBuilds
           : [],
+        productOrders: Array.isArray(parsed.productOrders)
+          ? parsed.productOrders
+          : [],
+        productStockDelta:
+          parsed.productStockDelta && typeof parsed.productStockDelta === "object"
+            ? parsed.productStockDelta
+            : {},
         bookings: cloudConfigured
           ? []
           : Array.isArray(parsed.bookings)
@@ -219,6 +228,8 @@
       "auth/popup-closed-by-user": "Sign-in popup was closed before finishing.",
       "auth/unauthorized-domain":
         "Add this domain to Firebase Console -> Authentication -> Settings -> Authorized domains.",
+      "auth/unauthorized-continue-uri":
+        `Domain "${(typeof window !== "undefined" && window.location && window.location.hostname) || "this host"}" is not in Firebase Authorized domains. Add it in Firebase Console -> Authentication -> Settings -> Authorised domains (or open via http://localhost:3000 instead of 127.0.0.1).`,
       "auth/operation-not-allowed":
         "Enable Email/Password and Email link (passwordless sign-in) in Firebase Console -> Authentication -> Sign-in method.",
       "auth/invalid-action-code":
@@ -771,7 +782,103 @@
 
   function getAllProjects() {
     const base = (window.IEDC && window.IEDC.HARDWARE_PROJECTS) || [];
-    return [...getSubmittedBuilds(), ...base];
+    const delta = state.productStockDelta || {};
+    return [...getSubmittedBuilds(), ...base].map((proj) => {
+      if (proj.projectType !== "commercial" || !proj.product) return proj;
+      const used = Number(delta[proj.slug] || 0);
+      if (!used) return proj;
+      const nextStock = Math.max(0, Number(proj.product.stockCount || 0) - used);
+      return Object.assign({}, proj, {
+        product: Object.assign({}, proj.product, {
+          stockCount: nextStock,
+          availability:
+            nextStock === 0 && proj.product.availability === "In Stock"
+              ? "Made to Order"
+              : proj.product.availability,
+        }),
+      });
+    });
+  }
+
+  function getProductOrders() {
+    return Array.isArray(state.productOrders) ? state.productOrders : [];
+  }
+
+  function placeProductOrder(input) {
+    const slug = String((input && input.slug) || "").trim();
+    const all = getAllProjects();
+    const target = all.find((p) => p.slug === slug);
+    if (!target || target.projectType !== "commercial" || !target.product) {
+      return { ok: false, error: "Commercial product listing not found." };
+    }
+    const qty = Math.max(1, Math.min(20, Number(input.quantity) || 1));
+    const buyerName = String(input.buyerName || "").trim();
+    const buyerEmail = String(input.buyerEmail || "").trim();
+    if (!buyerName || buyerName.length < 2) {
+      return { ok: false, error: "Enter your full name to place an order." };
+    }
+    if (!buyerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)) {
+      return { ok: false, error: "Enter a valid email address for order confirmation." };
+    }
+    if (
+      target.product.availability === "In Stock" &&
+      target.product.stockCount > 0 &&
+      qty > target.product.stockCount
+    ) {
+      return {
+        ok: false,
+        error: `Only ${target.product.stockCount} unit(s) currently in stock for ${target.product.sku}.`,
+      };
+    }
+
+    const user = getUser();
+    const unitPrice = Number(target.product.priceInr) || 0;
+    const orderId =
+      "IEDC-ORD-" +
+      String(100 + (state.productOrders ? state.productOrders.length : 0) + 1);
+    const order = {
+      id: orderId,
+      slug: target.slug,
+      sku: target.product.sku,
+      productTitle: target.product.productTitle || target.title,
+      domain: target.domain,
+      quantity: qty,
+      unitPriceInr: unitPrice,
+      totalInr: unitPrice * qty,
+      buyerName,
+      buyerEmail,
+      buyerDepartment: String(input.buyerDepartment || "").trim() || "Campus / External",
+      notes: String(input.notes || "").trim().slice(0, 300),
+      memberId: (user && user.id) || "guest-buyer",
+      status: "Order Confirmed",
+      createdAt: new Date().toISOString(),
+    };
+
+    commit((prev) => {
+      const nextDelta = Object.assign({}, prev.productStockDelta || {});
+      nextDelta[slug] = Number(nextDelta[slug] || 0) + qty;
+      return Object.assign({}, prev, {
+        productOrders: [order, ...(prev.productOrders || [])],
+        productStockDelta: nextDelta,
+      });
+    });
+    return { ok: true, order };
+  }
+
+  function cancelProductOrder(orderId) {
+    const existing = (state.productOrders || []).find((o) => o.id === orderId);
+    if (!existing) return;
+    commit((prev) => {
+      const nextDelta = Object.assign({}, prev.productStockDelta || {});
+      nextDelta[existing.slug] = Math.max(
+        0,
+        Number(nextDelta[existing.slug] || 0) - Number(existing.quantity || 0)
+      );
+      return Object.assign({}, prev, {
+        productOrders: (prev.productOrders || []).filter((o) => o.id !== orderId),
+        productStockDelta: nextDelta,
+      });
+    });
   }
 
   function getBookings() {
@@ -1729,16 +1836,27 @@
       });
     }
 
+    const isCommercial = input.projectType === "commercial";
+    const productSku =
+      (input.sku && String(input.sku).trim().toUpperCase()) ||
+      `IEDC-PRD-${String(104 + state.submittedBuilds.length).padStart(3, "0")}`;
+    const priceInr = Math.max(100, Number(input.priceInr) || 2500);
+    const stockCount = Math.max(0, Number(input.stockCount) || 5);
+    const availability =
+      String(input.availability || "").trim() ||
+      (stockCount > 0 ? "In Stock" : "Made to Order");
+
     const project = {
       slug: uniqueSlug,
       trackingId,
       trackingStatus: "Published",
+      projectType: isCommercial ? "commercial" : "normal",
       title: String(input.title || "").trim(),
       tagline: String(input.tagline || "").trim(),
       domain: input.domain,
       year: Number(input.year) || 2026,
       semester: String(input.semester || "").trim() || "S6 · IEDC",
-      status: input.status || "Prototype",
+      status: input.status || (isCommercial ? "Deployed" : "Prototype"),
       primaryPlatform: String(input.primaryPlatform || "").trim(),
       coverImage,
       galleryImages: [
@@ -1790,6 +1908,36 @@
         "IEDC Bench Review Queue",
       links: customLinks,
     };
+
+    if (isCommercial) {
+      project.product = {
+        sku: productSku,
+        productTitle: String(input.title || "").trim(),
+        priceInr,
+        unitLabel: String(input.unitLabel || "").trim() || "per unit",
+        stockCount,
+        availability,
+        validationStatus: "Commercial Validated",
+        listingStage: "Live for Buyers",
+        leadTime:
+          String(input.leadTime || "").trim() ||
+          (availability === "In Stock" ? "Ships in 2–3 days" : "Built to order · 5–7 days"),
+        warranty:
+          String(input.warranty || "").trim() || "6-month IEDC lab support",
+        minOrderQty: 1,
+        highlights: [
+          String(input.tagline || "").trim(),
+          `Built on ${String(input.primaryPlatform || "").trim()}`,
+          `Validated under Commercial Projects (${productSku})`,
+        ],
+      };
+    } else {
+      project.academicReview = {
+        stage: "Academic Evaluation & Review",
+        outcome: "Portfolio & Showcase Archive",
+        track: String(input.academicTrack || "").trim() || "Academic & Research",
+      };
+    }
 
     commit((prev) =>
       Object.assign({}, prev, {
@@ -2189,6 +2337,9 @@
     getSavedSlugs,
     getSubmittedBuilds,
     getAllProjects,
+    getProductOrders,
+    placeProductOrder,
+    cancelProductOrder,
     getBookings,
     getComponentRequests,
     signIn,

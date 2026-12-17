@@ -196,6 +196,16 @@
         '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
         c
       ),
+    shoppingBag: (c) =>
+      svgIcon(
+        '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+        c
+      ),
+    tag: (c) =>
+      svgIcon(
+        '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+        c
+      ),
   };
 
   function statusBadgeHtml(status, overlay) {
@@ -304,6 +314,28 @@
   function renderProjectCardHtml(project, options) {
     const opts = options || {};
     const builderLabel = project.team.length === 1 ? "builder" : "builders";
+    const isCommercial = project.projectType === "commercial" && project.product;
+    const formatPrice =
+      window.IEDC && typeof window.IEDC.formatPriceInr === "function"
+        ? window.IEDC.formatPriceInr
+        : (n) => `₹${Number(n) || 0}`;
+    const commercialBarHtml = isCommercial
+      ? `
+        <div class="flex items-center justify-between gap-2 rounded-sm border border-copper/30 bg-copper-soft/50 px-2.5 py-1.5 text-xs">
+          <span class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-semibold text-copper">
+            ${ICONS.tag("size-3 shrink-0")}
+            <span>${escapeHtml(formatPrice(project.product.priceInr))}</span>
+          </span>
+          <span class="font-mono text-[0.6875rem] text-foreground">
+            ${escapeHtml(
+              project.product.availability === "In Stock"
+                ? `${project.product.stockCount} in stock`
+                : project.product.availability
+            )}
+          </span>
+        </div>
+      `
+      : "";
     const specsHtml =
       project.keySpecs && project.keySpecs.length > 0
         ? `
@@ -366,6 +398,7 @@
                 </p>
               </div>
               ${specsHtml}
+              ${commercialBarHtml}
             </a>
 
             <div class="flex flex-col gap-2">
@@ -376,13 +409,27 @@
                 </span>
                 <div class="flex shrink-0 items-center gap-2">
                   ${saveButtonHtml(project.slug, project.title, false)}
-                  <a
-                    href="project.html?slug=${encodeURIComponent(project.slug)}"
-                    class="inline-flex items-center gap-1 rounded-xs font-medium text-foreground transition-colors duration-150 hover:text-lab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    Case Study
-                    ${ICONS.arrowUpRight("size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5")}
-                  </a>
+                  ${
+                    isCommercial
+                      ? `
+                    <a
+                      href="products.html?buy=${encodeURIComponent(project.slug)}"
+                      class="inline-flex items-center gap-1 rounded-xs font-medium text-copper transition-colors duration-150 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span>Product</span>
+                      ${ICONS.arrowUpRight("size-3.5")}
+                    </a>
+                  `
+                      : `
+                    <a
+                      href="project.html?slug=${encodeURIComponent(project.slug)}"
+                      class="inline-flex items-center gap-1 rounded-xs font-medium text-foreground transition-colors duration-150 hover:text-lab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Case Study
+                      ${ICONS.arrowUpRight("size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5")}
+                    </a>
+                  `
+                  }
                 </div>
               </div>
             </div>
@@ -406,6 +453,13 @@
       description: "Filter all builds by discipline, year, or status",
       href: "index.html#works",
       kind: "section",
+    },
+    {
+      id: "dest-products",
+      label: "Commercial Products Marketplace",
+      description: "Browse validated student hardware products, pricing, inventory & orders",
+      href: "products.html",
+      kind: "route",
     },
     {
       id: "dest-capabilities",
@@ -1128,6 +1182,7 @@
       { label: "Home", href: "index.html" },
       { label: "Selected Builds", href: "index.html#selected" },
       { label: "All Hardware Works", href: "index.html#works" },
+      { label: "Commercial Products", href: "products.html" },
       { label: "Lab Capabilities", href: "index.html#capabilities" },
       { label: "Mentors & Lab Leads", href: "index.html#people" },
       { label: "Website Developers", href: "developers.html" },
@@ -1797,8 +1852,10 @@
     const YEAR_OPTIONS = [2026, 2025, 2024];
 
     let createdBuild = null;
+    let projectType = opts.initialType === "commercial" ? "commercial" : "normal";
 
     function render() {
+      const isCommercial = projectType === "commercial";
       container.innerHTML = `
         <div class="space-y-5">
           ${
@@ -1807,29 +1864,51 @@
             <div role="status" aria-live="polite" class="flex flex-col gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-4 text-sm">
               <div class="flex items-center gap-2">
                 ${ICONS.checkCircle("size-4 shrink-0 text-lab")}
-                <span class="font-heading text-sm font-semibold text-foreground">Published “${escapeHtml(createdBuild.title)}” to Works Archive</span>
+                <span class="font-heading text-sm font-semibold text-foreground">Published “${escapeHtml(createdBuild.title)}” (${createdBuild.projectType === "commercial" ? "Commercial Product Listing" : "Academic Archive"})</span>
               </div>
               <p class="text-xs text-muted-foreground">
-                Your prototype is now listed under ${escapeHtml(createdBuild.domain)} (${escapeHtml(createdBuild.year)}) and indexed in Quick Find.
+                ${
+                  createdBuild.projectType === "commercial" && createdBuild.product
+                    ? `Live for buyers under ${escapeHtml(createdBuild.product.sku)} at ₹${escapeHtml(createdBuild.product.priceInr)} (${escapeHtml(createdBuild.product.stockCount)} units).`
+                    : `Archived under ${escapeHtml(createdBuild.domain)} (${escapeHtml(createdBuild.year)}) and indexed in Quick Find.`
+                }
               </p>
               <div class="flex flex-wrap gap-2 pt-1">
                 <a href="project.html?slug=${encodeURIComponent(createdBuild.slug)}" class="inline-flex h-8 items-center gap-1 rounded-md bg-lab px-3 text-xs font-medium text-white hover:bg-lab/90">
                   Inspect Case Study
                   ${ICONS.arrowUpRight("size-3.5")}
                 </a>
-                <a href="index.html#works" class="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted">
-                  View in Works Archive
-                </a>
+                ${
+                  createdBuild.projectType === "commercial"
+                    ? `
+                  <a href="products.html?buy=${encodeURIComponent(createdBuild.slug)}" class="inline-flex h-8 items-center gap-1 rounded-md border border-copper/40 bg-copper-soft px-3 text-xs font-medium text-copper hover:bg-card">
+                    View Commercial Listing
+                    ${ICONS.arrowUpRight("size-3.5")}
+                  </a>
+                `
+                    : `
+                  <a href="index.html#works" class="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted">
+                    View in Works Archive
+                  </a>
+                `
+                }
               </div>
             </div>
           `
               : ""
           }
           <p class="text-xs text-muted-foreground">
-            Fields marked <span aria-hidden="true">*</span> are required. Submitted builds appear immediately in the interactive archive.
+            Fields marked <span aria-hidden="true">*</span> are required. Choose whether this submission is an Academic/Normal project or a Commercial Product listing.
           </p>
 
           <form id="${escapeHtml(containerId)}-form" novalidate class="space-y-4">
+            <div class="rounded-lg border border-border bg-background p-3.5 space-y-2">
+              <label for="${escapeHtml(containerId)}-type" class="block font-mono text-xs font-medium uppercase tracking-wider text-foreground">Project Classification <span aria-hidden="true" class="text-copper">*</span></label>
+              <select id="${escapeHtml(containerId)}-type" name="projectType" class="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm font-medium outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                <option value="normal" ${!isCommercial ? "selected" : ""}>1. Normal Project (Academic Evaluation &amp; Portfolio Archive)</option>
+                <option value="commercial" ${isCommercial ? "selected" : ""}>2. Commercial Project Product (Pricing, Inventory &amp; Buyer Listing)</option>
+              </select>
+            </div>
             <div class="grid gap-4 sm:grid-cols-2">
               <div class="space-y-1.5">
                 <label for="${escapeHtml(containerId)}-title" class="block text-sm font-medium">Project Title <span aria-hidden="true" class="text-copper">*</span></label>
@@ -1898,18 +1977,54 @@
               </div>
               <div class="space-y-1.5">
                 <label for="${escapeHtml(containerId)}-arch" class="block text-sm font-medium">Architecture Summary <span aria-hidden="true" class="text-copper">*</span></label>
-                <textarea id="${escapeHtml(containerId)}-arch" name="architectureSummary" rows="3" required placeholder="Summarize board layers, buses, firmware loop, and testbench outcome…" class="w-full rounded-lg border border-input bg-background p-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"></textarea>
+                <textarea id="${escapeHtml(containerId)}-arch" name="architectureSummary" rows="3" required placeholder="Summarize board layers, buses, firmware loop, and testbench outcome…" class="${"w-full rounded-lg border border-input bg-background p-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"}"></textarea>
                 <p data-err-for="architectureSummary" class="hidden items-center gap-1.5 text-xs text-destructive"></p>
               </div>
             </div>
 
+            ${
+              isCommercial
+                ? `
+              <div class="grid gap-4 rounded-lg border border-copper/30 bg-copper-soft/50 p-4 sm:grid-cols-4">
+                <div class="space-y-1.5">
+                  <label for="${escapeHtml(containerId)}-price" class="block text-xs font-medium text-foreground">Price (INR) <span class="text-copper">*</span></label>
+                  <input id="${escapeHtml(containerId)}-price" name="priceInr" type="number" min="100" step="50" value="4500" class="h-10 w-full rounded-lg border border-input bg-card px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                </div>
+                <div class="space-y-1.5">
+                  <label for="${escapeHtml(containerId)}-stock" class="block text-xs font-medium text-foreground">Inventory Qty <span class="text-copper">*</span></label>
+                  <input id="${escapeHtml(containerId)}-stock" name="stockCount" type="number" min="0" value="5" class="h-10 w-full rounded-lg border border-input bg-card px-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                </div>
+                <div class="space-y-1.5">
+                  <label for="${escapeHtml(containerId)}-avail" class="block text-xs font-medium text-foreground">Availability</label>
+                  <select id="${escapeHtml(containerId)}-avail" name="availability" class="h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <option value="In Stock">In Stock</option>
+                    <option value="Made to Order">Made to Order</option>
+                  </select>
+                </div>
+                <div class="space-y-1.5">
+                  <label for="${escapeHtml(containerId)}-sku" class="block text-xs font-medium text-foreground">Product SKU</label>
+                  <input id="${escapeHtml(containerId)}-sku" name="sku" placeholder="IEDC-PRD-104" class="h-10 w-full rounded-lg border border-input bg-card px-3 font-mono text-xs uppercase outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                </div>
+              </div>
+            `
+                : ""
+            }
+
             <button type="submit" class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab">
               ${ICONS.plusCircle("size-4")}
-              <span>Publish Prototype to Archive</span>
+              <span>${isCommercial ? "Publish Commercial Product Listing" : "Publish Prototype to Archive"}</span>
             </button>
           </form>
         </div>
       `;
+
+      const typeSelect = document.getElementById(`${containerId}-type`);
+      if (typeSelect) {
+        typeSelect.addEventListener("change", (ev) => {
+          projectType = ev.target.value === "commercial" ? "commercial" : "normal";
+          render();
+        });
+      }
 
       const form = document.getElementById(`${containerId}-form`);
       const requiredFields = [
@@ -1951,6 +2066,7 @@
 
         const data = new FormData(form);
         const created = window.IEDCAuth.addSubmittedBuild({
+          projectType: data.get("projectType") || projectType,
           title: data.get("title"),
           tagline: data.get("tagline"),
           domain: data.get("domain"),
@@ -1963,6 +2079,10 @@
           keySpecLabel: data.get("keySpecLabel"),
           keySpecValue: data.get("keySpecValue"),
           githubUrl: data.get("githubUrl"),
+          priceInr: data.get("priceInr"),
+          stockCount: data.get("stockCount"),
+          availability: data.get("availability"),
+          sku: data.get("sku"),
         });
         createdBuild = created;
         render();

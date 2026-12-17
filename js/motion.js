@@ -380,6 +380,9 @@
           "dev-count",
           "dev-pages-count",
           "dev-layers-count",
+          "prod-count",
+          "prod-stock-count",
+          "prod-orders-count",
         ].forEach((id) => {
           animateCounter(document.getElementById(id), 2);
         });
@@ -388,7 +391,8 @@
         const parallaxTrigger =
           document.getElementById("hero-grid-backdrop") ||
           document.getElementById("lab-grid-backdrop") ||
-          document.getElementById("dev-grid-backdrop");
+          document.getElementById("dev-grid-backdrop") ||
+          document.getElementById("prod-grid-backdrop");
         const parallaxEl = parallaxTrigger
           ? parallaxTrigger.querySelector(".hero-blueprint-parallax")
           : null;
@@ -584,6 +588,12 @@
       duration: 0.44,
     });
 
+    revealElements("#products-catalog-grid > article", {
+      batch: true,
+      y: 14,
+      stagger: 0.06,
+      duration: 0.44,
+    });
     revealElements("#projects-grid > article", {
       batch: true,
       y: 14,

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f7f5" />
+    <title>Commercial Products Marketplace | IEDC Hardware Lab</title>
+    <meta
+      name="description"
+      content="Browse lab-validated commercial student hardware products, specifications, pricing, live inventory, and buyer order checkout from IEDC Hardware Lab."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230e5a4c' stroke-width='2'%3E%3Crect x='4' y='4' width='16' height='16' rx='2' fill='%23f7f7f5'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <a
+      href="#main-content"
+      class="fixed -top-14 left-4 z-50 rounded-md bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground transition-[top] duration-150 focus:top-4"
+    >
+      Skip to main content
+    </a>
+
+    <header id="site-header"></header>
+
+    <main id="main-content" class="flex-1">
+      <!-- 01. Commercial Products Studio Hero -->
+      <section class="relative -mt-16 overflow-hidden border-b border-border bg-background pt-16">
+        <div id="prod-grid-backdrop"></div>
+        <div class="relative z-10 w-full hero-section-shell hero-studio-grid">
+          <div class="hero-copy-col flex min-w-0 flex-col gap-6">
+            <div class="flex flex-wrap items-center gap-3 text-xs">
+              <span class="inline-flex items-center gap-2 font-mono text-[0.6875rem] font-medium tracking-[0.12em] uppercase text-copper">
+                <span aria-hidden="true" class="relative flex size-2">
+                  <span class="bp-pulse-node absolute inline-flex size-full rounded-full bg-copper"></span>
+                  <span class="relative inline-flex size-2 rounded-full bg-copper"></span>
+                </span>
+                <span>COMMERCIAL PRODUCTS · LIVE LISTING</span>
+              </span>
+              <span aria-hidden="true" class="text-border">·</span>
+              <span class="font-mono text-[0.6875rem] text-muted-foreground">IEDC Hardware Lab</span>
+            </div>
+
+            <div>
+              <p class="font-mono text-[0.6875rem] tracking-[0.14em] uppercase text-lab">
+                UNDER COMMERCIAL PROJECTS · VALIDATED CATALOG
+              </p>
+              <h1 class="mt-2.5 max-w-[16ch] font-heading text-[clamp(2.2rem,4vw,3.6rem)] leading-[1.03] font-bold tracking-[-0.036em] text-balance text-foreground">
+                Student hardware <span class="text-lab">live for buyers.</span>
+              </h1>
+            </div>
+
+            <p class="max-w-lg text-sm leading-relaxed text-muted-foreground">
+              Market-oriented student builds validated under Commercial Projects—complete with tested hardware specifications, transparent unit pricing, live bench inventory, and direct buyer order placement.
+            </p>
+
+            <div class="hero-cta-row">
+              <a
+                href="#products-catalog"
+                class="hero-cta-btn group inline-flex items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-lab"
+              >
+                <span>Browse Products</span>
+                <svg class="size-4 transition-transform duration-150 group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M5 12h14m-7-7 7 7-7 7" />
+                </svg>
+              </a>
+              <a
+                href="lab.html?type=commercial#submit"
+                class="hero-cta-btn inline-flex items-center gap-2 rounded-md border border-border bg-card px-4.5 text-sm font-medium text-foreground shadow-2xs transition-colors hover:border-lab/40 hover:text-lab"
+              >
+                <span>List a Commercial Product</span>
+              </a>
+              <a
+                href="index.html#works"
+                class="inline-flex min-h-10 items-center px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Academic Archive &rarr;
+              </a>
+            </div>
+
+            <dl class="grid grid-cols-3 gap-5 border-t border-border pt-5">
+              <div class="min-w-0 border-l border-border pl-3">
+                <dt class="font-mono text-[0.6875rem] text-muted-foreground">Listed Products</dt>
+                <dd id="prod-count" class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-lab">03</dd>
+              </div>
+              <div class="min-w-0 border-l border-border pl-3">
+                <dt class="font-mono text-[0.6875rem] text-muted-foreground">Units in Stock</dt>
+                <dd id="prod-stock-count" class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-foreground">14</dd>
+              </div>
+              <div class="min-w-0 border-l border-border pl-3">
+                <dt class="font-mono text-[0.6875rem] text-muted-foreground">Buyer Orders</dt>
+                <dd id="prod-orders-count" class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-copper">00</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Commercial Project-to-Product Workflow Specimen -->
+          <div class="hero-specimen-col min-w-0">
+            <div class="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/85 px-4 py-3">
+                <div class="inline-flex items-center gap-2 font-mono text-xs font-medium text-foreground">
+                  <span aria-hidden="true" class="size-2 rounded-full bg-copper"></span>
+                  <span>Project-to-Product Commercial Pipeline</span>
+                </div>
+                <span class="font-mono text-[0.6875rem] text-lab">Validated Catalog Flow</span>
+              </div>
+              <div id="prod-workflow-specimen" class="divide-y divide-border"></div>
+              <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/75 px-4 py-3 text-xs">
+                <span class="font-mono text-[0.6875rem] text-muted-foreground">
+                  Academic builds route to Portfolio Archive · Commercial builds publish here
+                </span>
+                <a href="lab.html?type=commercial#submit" class="font-mono text-[0.6875rem] font-medium text-lab hover:underline">
+                  Submit Product &rarr;
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02. Products Section: Specs, Pricing, Inventory & Live Listing -->
+      <section id="products-catalog" class="mx-auto flex w-full max-w-328 flex-col gap-8 section-shell">
+        <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <p class="font-mono text-[0.6875rem] tracking-[0.14em] uppercase text-copper">Products Section · Live Marketplace Listing</p>
+            <h2 class="mt-1.5 font-heading text-[clamp(1.65rem,2.8vw,2.35rem)] leading-tight font-bold">
+              Commercial Project Products
+            </h2>
+            <p class="mt-2 max-w-lg text-[0.9375rem] text-muted-foreground">
+              Each listing is hardware-tested in the IEDC lab and ships with full documentation, transparent pricing, and real-time stock tracking.
+            </p>
+          </div>
+          <span id="prod-results-count" class="font-mono text-xs tabular-nums text-muted-foreground">Showing 0 products</span>
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <input
+            id="prod-search"
+            type="search"
+            autocomplete="off"
+            placeholder="Search SKU, product, or MCU…"
+            aria-label="Search commercial products"
+            class="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+          <select id="prod-domain-filter" aria-label="Filter products by domain" class="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"></select>
+          <select id="prod-avail-filter" aria-label="Filter products by availability" class="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+            <option value="All">All Availability</option>
+            <option value="In Stock">In Stock</option>
+            <option value="Made to Order">Made to Order</option>
+          </select>
+          <select id="prod-sort-filter" aria-label="Sort commercial products" class="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+            <option value="featured">Featured First</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+          </select>
+        </div>
+
+        <div id="products-catalog-grid" class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"></div>
+      </section>
+
+      <!-- 03. Buyer Orders & Commercial Transactions -->
+      <section id="products-orders-section" class="border-t border-border bg-card">
+        <div class="mx-auto flex w-full max-w-328 flex-col gap-6 section-shell">
+          <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div>
+              <p class="font-mono text-[0.6875rem] tracking-[0.14em] uppercase text-lab">Commercial Transactions · Order Ledger</p>
+              <h2 class="mt-1.5 font-heading text-[clamp(1.55rem,2.4vw,2rem)] leading-tight font-bold">
+                Recent Buyer Orders
+              </h2>
+            </div>
+            <p class="max-w-lg text-sm text-muted-foreground">
+              Orders placed in this browser session automatically update product inventory counts and remain accessible in your Member Workbench.
+            </p>
+          </div>
+          <div id="products-orders-mount"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Buyer Order / Checkout Dialog -->
+    <dialog id="product-order-dialog" class="lab-dialog m-auto w-[min(36rem,94vw)] overflow-hidden rounded-xl border border-border bg-card p-0 text-foreground shadow-2xl" aria-labelledby="order-dialog-title">
+      <div id="product-order-body"></div>
+    </dialog>
+
+    <footer id="site-footer"></footer>
+
+    <script src="js/vendor/gsap.min.js"></script>
+    <script src="js/vendor/ScrollTrigger.min.js"></script>
+    <script src="js/vendor/motion.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/firebase-config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/motion.js"></script>
+    <script src="js/shared.js"></script>
+    <script src="js/products.js"></script>
+  </body>
+</html>
