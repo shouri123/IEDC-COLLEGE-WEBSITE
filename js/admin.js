@@ -85,9 +85,6 @@
   }
 
   function renderSignedOutGate() {
-    const demoAccounts = auth.getDemoAccounts ? auth.getDemoAccounts() : [];
-    const cloudOn = auth.isCloudEnabled();
-
     root.innerHTML = `
       <div class="mx-auto max-w-lg rounded-2xl border border-border/90 bg-card p-8 text-center shadow-xs">
         <div class="mx-auto mb-4 inline-flex size-12 items-center justify-center rounded-xl border border-lab/30 bg-lab-soft text-lab">
@@ -101,37 +98,8 @@
           <a href="login.html" class="inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab">Sign In as Developer Admin</a>
           <a href="developers.html" class="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-5 text-sm font-medium hover:bg-muted">Back to Developers</a>
         </div>
-        ${
-          !cloudOn && demoAccounts.length > 0
-            ? `
-          <div class="mt-6 border-t border-border/80 pt-5 text-left">
-            <p class="mb-4 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Local Demo Mode — Quick Developer Sign-In</p>
-            <div class="flex flex-wrap gap-2">
-              ${demoAccounts
-                .filter((d) => d.id === "member-dev-admin" || (auth.DEVELOPER_ADMIN_EMAILS || []).includes(d.email.toLowerCase()))
-                .map(
-                  (acc) => `
-                <button type="button" data-demo-admin="${escapeHtml(acc.email)}" class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-lab/35 bg-lab-soft/45 px-3 text-xs font-medium text-lab hover:bg-lab hover:text-white">
-                  <span>${escapeHtml(acc.name)} (${escapeHtml(acc.role)})</span>
-                </button>
-              `
-                )
-                .join("")}
-            </div>
-          </div>
-        `
-            : ""
-        }
       </div>
     `;
-
-    root.querySelectorAll("[data-demo-admin]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        auth.signInDemo(btn.getAttribute("data-demo-admin") || "");
-        state.loadedForUid = "";
-        render();
-      });
-    });
   }
 
   function renderAccessDenied(user) {

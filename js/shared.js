@@ -526,7 +526,7 @@
     {
       id: "dest-login",
       label: "Sign In / Create Lab Account",
-      description: "Access demo builder profiles or register a student pass",
+      description: "Sign in or register a student or faculty lab account",
       href: "login.html",
       kind: "route",
     },
@@ -1300,7 +1300,7 @@
                 <span>LAB OPERATIONAL</span>
               </span>
               <span aria-hidden="true" class="text-border">·</span>
-              <span class="whitespace-nowrap tabular-nums">${HARDWARE_PROJECTS.length} documented builds</span>
+              <span class="whitespace-nowrap tabular-nums">${((auth && auth.getAllProjects && auth.getAllProjects()) || HARDWARE_PROJECTS).length} documented builds</span>
               <span aria-hidden="true" class="text-border">·</span>
               <span class="whitespace-nowrap">Open Hardware Archive</span>
             </div>

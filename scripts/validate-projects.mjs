@@ -13,7 +13,7 @@ const imageMatches = [
 const errors = [];
 
 if (slugMatches.length === 0) {
-  errors.push("No hardware project slugs found in js/data.js.");
+  console.log("No static sample hardware projects in js/data.js (catalog starts empty).");
 }
 
 const seenSlugs = new Set();

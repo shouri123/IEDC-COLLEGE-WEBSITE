@@ -549,6 +549,10 @@ body.otp-canvas {
   color: var(--text-secondary);
 }
 
+.otp-preview-pill.hidden {
+  display: none;
+}
+
 .otp-preview-pill code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 600;

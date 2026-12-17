@@ -122,7 +122,6 @@
 
   function render() {
     const user = auth.getUser();
-    const demoAccounts = auth.getDemoAccounts();
     const isCloud = auth.isCloudEnabled ? auth.isCloudEnabled() : false;
     const isFaculty = selectedRole === "faculty";
     const facultyCfg = auth.getFacultyConfig
@@ -273,7 +272,7 @@
                 ? `
               <div class="space-y-1.5">
                 <label for="full-name" class="block text-sm font-medium text-foreground">Full Name <span aria-hidden="true" class="text-copper">*</span></label>
-                <input id="full-name" name="fullName" type="text" autocomplete="name" required value="${escapeHtml(draft.name)}" placeholder="${isFaculty ? "e.g. Dr. Suresh Babu" : "e.g. Meera Krishnan"}" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                <input id="full-name" name="fullName" type="text" autocomplete="name" required value="${escapeHtml(draft.name)}" placeholder="${isFaculty ? "Enter full faculty name" : "Enter full student name"}" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
                 <p id="err-name" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
               </div>
 
@@ -394,7 +393,7 @@
                         ? "We will send a free Firebase sign-in & verification link to this email."
                         : isSignUp
                           ? "Used for bench reservation confirmations and lab peer reviews."
-                          : "Enter your registered campus email or select a demo builder account."
+                          : "Enter your registered campus email to sign in."
                   }
                 </p>
               </div>
@@ -426,7 +425,7 @@
                 ${
                   isSignUp
                     ? "At least 6 characters. Password managers and paste are enabled."
-                    : 'Demo accounts accept password "iedc2026" or one-click login.'
+                    : "Enter the password you registered for your lab pass."
                 }
               </p>
 
@@ -436,12 +435,12 @@
                 <div class="mt-2 flex items-start gap-2.5 rounded-lg border border-border bg-secondary/50 p-3 text-xs">
                   ${ICONS.keyRound("mt-0.5 size-4 shrink-0 text-lab")}
                   <div class="space-y-2">
-                    <p class="font-semibold text-foreground">${isCloud ? "Reset Account Password" : "Lab Account Reset &amp; Demo Recovery"}</p>
+                    <p class="font-semibold text-foreground">${isCloud ? "Reset Account Password" : "Lab Account Password Help"}</p>
                     <p class="text-muted-foreground">
                       ${
                         isCloud
                           ? "Enter your college email above and click below to send a Firebase password reset link."
-                          : 'Seeded demo builder accounts use <code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">iedc2026</code>. For badge resets in the makerspace, email <a href="mailto:iedc-hardware@college.edu" class="font-medium text-lab underline">iedc-hardware@college.edu</a>.'
+                          : 'Use your registered lab password, or email <a href="mailto:iedc-hardware@college.edu" class="font-medium text-lab underline">iedc-hardware@college.edu</a> for makerspace credential assistance.'
                       }
                     </p>
                     ${
@@ -600,34 +599,11 @@
             <div class="rounded-2xl border border-border/90 bg-secondary/45 p-6">
               <div class="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-lab">
                 ${ICONS.shieldCheck("size-4")}
-                <span>Instant Demo Lab Passes</span>
+                <span>Local Lab Workbench Mode</span>
               </div>
               <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Running in local preview mode. Paste your Firebase keys in <code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">js/firebase-config.js</code> to sync accounts, bookmarks, and bookings with Cloud Firestore, or explore now with a demo pass:
+                Create a student or faculty account on the left, or configure Firebase credentials in <code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">js/firebase-config.js</code> to sync registrations, project dossiers, and reservations in Cloud Firestore.
               </p>
-              <div class="mt-4 space-y-2.5">
-                ${demoAccounts
-                  .map(
-                    (demo) => `
-                  <button type="button" data-demo-email="${escapeHtml(demo.email)}" class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border/90 bg-card px-4 py-3 text-left transition-colors hover:border-lab/50 hover:bg-lab-soft/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <div class="min-w-0">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <span class="font-heading text-sm font-semibold text-foreground">${escapeHtml(demo.name)}</span>
-                        <span class="rounded bg-lab-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">${escapeHtml(demo.clearanceLevel)}</span>
-                      </div>
-                      <p class="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                        ${escapeHtml(demo.email)} · ${escapeHtml(demo.department)} ’${escapeHtml(String(demo.batchYear).slice(-2))}
-                      </p>
-                    </div>
-                    <span class="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium text-lab transition-transform group-hover:translate-x-0.5">
-                      <span>Enter</span>
-                      ${ICONS.arrowRight("size-3.5")}
-                    </span>
-                  </button>
-                `
-                  )
-                  .join("")}
-              </div>
             </div>
           `
           }
@@ -782,18 +758,6 @@
         }<span>${showPassword ? "Hide" : "Show"}</span>`;
       });
     }
-
-    root.querySelectorAll("[data-demo-email]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const res = auth.signInDemo(btn.getAttribute("data-demo-email") || "");
-        if (res.ok) {
-          window.location.href = "profile.html";
-        } else {
-          formError = res.error;
-          render();
-        }
-      });
-    });
 
     const formEl = document.getElementById("auth-form");
     const emailEl = document.getElementById("email");

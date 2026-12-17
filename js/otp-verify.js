@@ -37,11 +37,11 @@
 
   const params = new URLSearchParams(window.location.search);
   const nextUrl = params.get("next") || "profile.html";
-  const rawTarget = params.get("target") || "kaustav.sarkar@iem.edu.in";
+  const rawTarget = params.get("target") || "";
 
   function maskDestination(raw) {
     const val = String(raw || "").trim();
-    if (!val) return "ka•••••@iem.edu.in";
+    if (!val) return "your campus email";
     if (val.includes("@")) {
       const [local, domain] = val.split("@");
       const visible = local.slice(0, Math.min(2, local.length));
@@ -61,14 +61,19 @@
   let prevCode = "";
   let state = "idle"; // idle | checking | error | success | verified
   let attemptsLeft = 3;
-  let demoExpectedCode = params.get("code") || "482961";
+  let demoExpectedCode = params.get("code") || "";
   let resendRemaining = 30;
   let resendTimer = 0;
   let waveStopper = null;
   let errorResetTimer = 0;
   let externalVerifier = null;
 
-  if (previewCodeEl) previewCodeEl.textContent = demoExpectedCode;
+  if (previewCodeEl) {
+    previewCodeEl.textContent = demoExpectedCode;
+  }
+  if (previewBannerEl) {
+    previewBannerEl.classList.toggle("hidden", !demoExpectedCode);
+  }
 
   function prefersReducedMotion() {
     return (
@@ -529,7 +534,7 @@
         ok = Boolean(res && res.ok);
       } else {
         await new Promise((r) => window.setTimeout(r, 420));
-        ok = code === demoExpectedCode;
+        ok = Boolean(demoExpectedCode) && code === demoExpectedCode;
       }
     } catch {
       ok = false;
@@ -670,8 +675,11 @@
       externalVerifier = typeof fn === "function" ? fn : null;
     },
     setExpectedCode(code) {
-      demoExpectedCode = String(code || "482961");
+      demoExpectedCode = String(code || "");
       if (previewCodeEl) previewCodeEl.textContent = demoExpectedCode;
+      if (previewBannerEl) {
+        previewBannerEl.classList.toggle("hidden", !demoExpectedCode);
+      }
     },
     getState() {
       return state;

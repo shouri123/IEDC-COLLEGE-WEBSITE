@@ -158,7 +158,6 @@
 
   function renderSignedOut() {
     const savedSlugs = auth.getSavedSlugs();
-    const demoAccounts = auth.getDemoAccounts();
     const isCloud = auth.isCloudEnabled ? auth.isCloudEnabled() : false;
 
     root.innerHTML = `
@@ -179,8 +178,9 @@
             Track prototype dossiers from draft to archive, manage 2-hour oscilloscope and reflow bench reservations, inspect borrowed instruments, and keep bookmarked KiCad builds organized.
           </p>
 
-          ${savedSlugs.length > 0
-        ? `
+          ${
+            savedSlugs.length > 0
+              ? `
             <div role="status" class="mt-6 flex items-start gap-2.5 rounded-lg border border-lab/30 bg-lab-soft/45 p-3.5 text-xs">
               ${ICONS.bookmark("mt-0.5 size-4 shrink-0 text-lab", true)}
               <div>
@@ -189,8 +189,8 @@
               </div>
             </div>
           `
-        : ""
-      }
+              : ""
+          }
 
           <div class="mt-7 flex flex-wrap items-center gap-3">
             <a href="login.html" class="hero-cta-btn inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-lab">
@@ -202,39 +202,19 @@
             </a>
           </div>
 
-          ${!isCloud
-        ? `
-          <div class="mt-8 border-t border-border pt-7">
-            <p class="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-lab">
-              ${ICONS.shieldCheck("size-4")}
-              <span>Instant Demo Workbench Passes</span>
-            </p>
-            <div class="mt-3 grid gap-3 sm:grid-cols-2">
-              ${demoAccounts
-          .map(
-            (demo) => `
-                <button type="button" data-demo-email="${escapeHtml(demo.email)}" class="profile-interactive-card group flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-background px-4 py-3 text-left transition-colors hover:border-lab/45 hover:bg-lab-soft/25">
-                  <div class="min-w-0">
-                    <p class="truncate font-heading text-sm font-semibold text-foreground">${escapeHtml(demo.name)}</p>
-                    <p class="font-mono text-[0.6875rem] text-muted-foreground">${escapeHtml(demo.department)} ’${escapeHtml(String(demo.batchYear).slice(-2))} · ${escapeHtml(demo.clearanceLevel)}</p>
-                  </div>
-                  <span class="inline-flex shrink-0 items-center gap-1 font-mono text-xs font-medium text-lab">
-                    <span>Enter</span>
-                    ${ICONS.arrowRight("size-3.5")}
-                  </span>
-                </button>
-              `
-          )
-          .join("")}
-            </div>
+          ${
+            !isCloud
+              ? `
+          <div class="mt-8 border-t border-border pt-6 text-xs text-muted-foreground">
+            Running in local browser storage mode. Sign in or register a student or faculty account above to unlock bench bookings, prototype submissions, and reference bookmarks.
           </div>
           `
-        : `
+              : `
           <div class="mt-8 border-t border-border pt-6 text-xs text-muted-foreground">
             Synced with <strong class="font-medium text-foreground">Firebase Auth &amp; Cloud Firestore</strong>. Sign in above to restore your saved builds, bookings, and clearance status.
           </div>
           `
-      }
+          }
         </div>
 
         <aside class="studio-surface-card rounded-xl border border-border bg-card p-6 flex flex-col justify-between gap-5 lg:col-span-4">
@@ -268,14 +248,6 @@
       </div>
     `;
 
-    root.querySelectorAll("[data-demo-email]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        auth.signInDemo(btn.getAttribute("data-demo-email") || "");
-        renderHeader(null);
-        render();
-      });
-    });
-
     if (window.IEDCMotion) {
       window.IEDCMotion.bindTactile(root);
       window.IEDCMotion.refreshScroll();
@@ -291,16 +263,19 @@
 
     return `
       <div class="space-y-3">
-        ${idFormSuccess
-        ? `<div role="status" class="flex items-center gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-3 text-xs font-medium text-foreground">${ICONS.checkCircle("size-4 shrink-0 text-lab")}<span>${escapeHtml(idFormSuccess)}</span></div>`
-        : ""
-      }
-        ${idFormError
-        ? `<div role="alert" class="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs font-medium text-destructive">${ICONS.alertCircle("size-4 shrink-0")}<span>${escapeHtml(idFormError)}</span></div>`
-        : ""
-      }
-        ${canSubmitId
-        ? `
+        ${
+          idFormSuccess
+            ? `<div role="status" class="flex items-center gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-3 text-xs font-medium text-foreground">${ICONS.checkCircle("size-4 shrink-0 text-lab")}<span>${escapeHtml(idFormSuccess)}</span></div>`
+            : ""
+        }
+        ${
+          idFormError
+            ? `<div role="alert" class="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs font-medium text-destructive">${ICONS.alertCircle("size-4 shrink-0")}<span>${escapeHtml(idFormError)}</span></div>`
+            : ""
+        }
+        ${
+          canSubmitId
+            ? `
           <form id="profile-id-form" class="space-y-3 ${isCompact ? "border-t border-border pt-3" : ""}">
             <div class="grid gap-3 ${isCompact ? "" : "sm:grid-cols-2"}">
               <div class="space-y-1">
@@ -312,18 +287,19 @@
                 <input id="profile-id-file" type="file" accept="image/jpeg,image/png,image/webp" class="h-9 w-full cursor-pointer rounded-md border border-input bg-background px-2.5 py-1.5 text-xs text-muted-foreground" />
               </div>
             </div>
-            ${pendingIdUpload.dataUrl
-          ? `<p class="font-mono text-[0.6875rem] text-lab">Optimized ${escapeHtml(pendingIdUpload.fileName)} (${Math.max(1, Math.round(pendingIdUpload.byteSize / 1024))} KB) — ready to submit.</p>`
-          : ""
-        }
+            ${
+              pendingIdUpload.dataUrl
+                ? `<p class="font-mono text-[0.6875rem] text-lab">Optimized ${escapeHtml(pendingIdUpload.fileName)} (${Math.max(1, Math.round(pendingIdUpload.byteSize / 1024))} KB) — ready to submit.</p>`
+                : ""
+            }
             <button type="submit" ${idSubmitting ? "disabled" : ""} class="inline-flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md bg-lab px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-lab/90 disabled:opacity-60">
               ${ICONS.shieldCheck("size-3.5")}
               <span>${idSubmitting ? "Uploading…" : "Submit College ID for Review"}</span>
             </button>
           </form>
         `
-        : `<p class="text-xs text-muted-foreground">${escapeHtml(idMeta.note)}</p>`
-      }
+            : `<p class="text-xs text-muted-foreground">${escapeHtml(idMeta.note)}</p>`
+        }
       </div>
     `;
   }
@@ -383,28 +359,27 @@
     const savedSlugs = auth.getSavedSlugs();
     const savedProjects = allProjects.filter((p) => savedSlugs.includes(p.slug));
     const submittedBuilds = auth.getSubmittedBuilds();
-    const myUid = user.uid || user.id || "guest-session";
-    const mySubmittedBuilds = submittedBuilds.filter(
-      (b) => !b.authorUid || b.authorUid === myUid || b.authorUid === "guest-session"
-    );
+    const mySubmittedBuilds = auth.getMySubmittedBuilds
+      ? auth.getMySubmittedBuilds()
+      : submittedBuilds;
     const taggedCollaborations = auth.getTaggedProjectsForMember
-      ? auth.getTaggedProjectsForMember(myUid)
+      ? auth.getTaggedProjectsForMember(user.uid || user.id)
       : [];
     const savedNotes = auth.getSavedNotes ? auth.getSavedNotes() : {};
     const bookings = auth.getBookings();
     const componentRequests = auth.getComponentRequests ? auth.getComponentRequests() : [];
     const productOrders = auth.getProductOrders ? auth.getProductOrders() : [];
     const formatPriceInr = (window.IEDC && window.IEDC.formatPriceInr) || ((n) => `₹${Number(n || 0)}`);
+    const isAdmin = auth.isDeveloperAdmin ? auth.isDeveloperAdmin(user) : false;
     const isFaculty = user.accountType === "faculty";
-    const isAdmin = Boolean(auth.isDeveloperAdmin && auth.isDeveloperAdmin(user));
     const canReviewIds = isFaculty || isAdmin;
 
     if (!canReviewIds && activeTab === "reviews") {
       activeTab = "overview";
     }
 
-    const commercialCount = submittedBuilds.filter((b) => b.projectType === "commercial").length;
-    const academicCount = submittedBuilds.length - commercialCount;
+    const commercialCount = mySubmittedBuilds.filter((b) => b.projectType === "commercial").length;
+    const academicCount = mySubmittedBuilds.length - commercialCount;
     const nextBooking = bookings[0] || null;
     const nextReq = componentRequests[0] || null;
 
@@ -412,19 +387,18 @@
       { id: "overview", label: "Overview" },
       ...(canReviewIds
         ? [
-          {
-            id: "reviews",
-            label:
-              reviewState.students.length > 0
-                ? `Student ID Reviews (${reviewState.students.length})`
-                : "Student ID Reviews",
-          },
-        ]
+            {
+              id: "reviews",
+              label:
+                reviewState.students.length > 0
+                  ? `Student ID Reviews (${reviewState.students.length})`
+                  : "Student ID Reviews",
+            },
+          ]
         : []),
-      { id: "saved", label: `Saved Builds (${savedProjects.length})` },
-      { id: "submissions", label: `My Submissions (${submittedBuilds.length})` },
+      { id: "submissions", label: `My Prototypes (${mySubmittedBuilds.length})` },
       { id: "bookings", label: `Bench Bookings (${bookings.length})` },
-      { id: "saved", label: `Saved Builds (${savedProjects.length})` },
+      { id: "saved", label: `Future Builds (${savedProjects.length})` },
       { id: "settings", label: "Profile & Clearance" },
     ];
 
@@ -451,10 +425,11 @@
 
       const secondClearanceBadge = isFaculty
         ? `<span class="inline-flex items-center rounded-full border border-lab/30 bg-lab-soft px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium text-lab">${escapeHtml(user.designation || "Faculty Advisor")}</span>`
-        : `<span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium ${user.clearanceLevel && user.clearanceLevel !== "Orientation Pending"
-          ? "border border-lab/30 bg-lab-soft text-lab"
-          : "border border-copper/30 bg-copper-soft text-copper"
-        }">${escapeHtml(user.clearanceLevel || "Orientation Pending")}</span>`;
+        : `<span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium ${
+            user.clearanceLevel && user.clearanceLevel !== "Orientation Pending"
+              ? "border border-lab/30 bg-lab-soft text-lab"
+              : "border border-copper/30 bg-copper-soft text-copper"
+          }">${escapeHtml(user.clearanceLevel || "Orientation Pending")}</span>`;
 
       panelHtml = `
         <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -474,8 +449,9 @@
                 </button>
               </header>
 
-              ${submittedBuilds.length === 0
-          ? `
+              ${
+                submittedBuilds.length === 0
+                  ? `
                 <div class="flex flex-col justify-between gap-4 rounded-lg border border-dashed border-border bg-background/80 p-5 sm:flex-row sm:items-center">
                   <div class="space-y-1">
                     <p class="font-heading text-sm font-semibold text-foreground">Ready to log your current semester hardware?</p>
@@ -487,19 +463,19 @@
                   </button>
                 </div>
               `
-          : `
+                  : `
                 <div class="divide-y divide-border">
                   ${submittedBuilds
-            .slice(0, 4)
-            .map((b) => {
-              const isComm = b.projectType === "commercial";
-              const badgeCls = isComm
-                ? "border border-copper/30 bg-copper-soft text-copper"
-                : "border border-lab/30 bg-lab-soft text-lab";
-              const badgeLbl = isComm
-                ? `Commercial · ${formatPriceInr((b.product && b.product.priceInr) || 0)}`
-                : b.status || "Published";
-              return `
+                    .slice(0, 4)
+                    .map((b) => {
+                      const isComm = b.projectType === "commercial";
+                      const badgeCls = isComm
+                        ? "border border-copper/30 bg-copper-soft text-copper"
+                        : "border border-lab/30 bg-lab-soft text-lab";
+                      const badgeLbl = isComm
+                        ? `Commercial · ${formatPriceInr((b.product && b.product.priceInr) || 0)}`
+                        : b.status || "Published";
+                      return `
                         <div class="flex flex-col gap-3 py-3.5 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between">
                           <div class="flex min-w-0 flex-col gap-1">
                             <div class="flex flex-wrap items-center gap-2.5">
@@ -516,14 +492,15 @@
                           </div>
                         </div>
                       `;
-            })
-            .join("")}
+                    })
+                    .join("")}
                 </div>
               `
-        }
+              }
 
-              ${productOrders.length > 0
-          ? `
+              ${
+                productOrders.length > 0
+                  ? `
                 <div class="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-4 py-2.5 text-xs">
                   <span class="font-mono text-muted-foreground">
                     <strong class="font-semibold text-foreground">${productOrders.length}</strong> commercial order${productOrders.length === 1 ? "" : "s"} active (${escapeHtml(productOrders[0].productTitle)})
@@ -531,8 +508,8 @@
                   <button type="button" data-goto-tab="submissions" class="cursor-pointer font-mono font-medium text-lab hover:underline">Manage Orders &rarr;</button>
                 </div>
               `
-          : ""
-        }
+                  : ""
+              }
             </section>
 
             <!-- Card 2: Active Gear & Bench Reservations -->
@@ -548,19 +525,20 @@
                 </button>
               </header>
 
-              ${bookings.length === 0
-          ? `
+              ${
+                bookings.length === 0
+                  ? `
                 <div class="rounded-lg border border-dashed border-border bg-background/80 p-5 text-xs text-muted-foreground">
                   No 2-hour oscilloscope, reflow, or 3D printer slots booked yet.
                   <button type="button" data-goto-tab="bookings" class="ml-1.5 cursor-pointer font-mono font-medium text-lab hover:underline">Reserve a bench slot &rarr;</button>
                 </div>
               `
-          : `
+                  : `
                 <div class="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
                   ${bookings
-            .slice(0, 4)
-            .map(
-              (bk) => `
+                    .slice(0, 4)
+                    .map(
+                      (bk) => `
                     <article class="flex h-full flex-col justify-between gap-3 rounded-lg border border-border bg-background p-4">
                       <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
@@ -576,11 +554,11 @@
                       </div>
                     </article>
                   `
-            )
-            .join("")}
+                    )
+                    .join("")}
                 </div>
               `
-        }
+              }
 
               <!-- Borrowed Lab Gear & Component Requests -->
               <div class="rounded-lg border border-border bg-background/80 p-4 flex flex-col gap-3">
@@ -588,14 +566,15 @@
                   <span class="font-heading text-xs font-semibold text-foreground">Borrowed Lab Gear &amp; Component Requests (${componentRequests.length})</span>
                   <a href="lab.html#inventory" class="font-mono text-[0.6875rem] font-medium text-lab hover:underline">Locker B Inventory &rarr;</a>
                 </div>
-                ${componentRequests.length === 0
-          ? `<p class="text-xs text-muted-foreground">No components or test leads checked out. Request microcontrollers, sensors, or analyzers from the Lab Inventory.</p>`
-          : `
+                ${
+                  componentRequests.length === 0
+                    ? `<p class="text-xs text-muted-foreground">No components or test leads checked out. Request microcontrollers, sensors, or analyzers from the Lab Inventory.</p>`
+                    : `
                   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     ${componentRequests
-            .slice(0, 4)
-            .map(
-              (req) => `
+                      .slice(0, 4)
+                      .map(
+                        (req) => `
                       <div class="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3.5 py-2.5">
                         <div class="min-w-0">
                           <p class="truncate text-xs font-semibold text-foreground">${escapeHtml(req.componentName)}</p>
@@ -606,11 +585,11 @@
                         </span>
                       </div>
                     `
-            )
-            .join("")}
+                      )
+                      .join("")}
                   </div>
                 `
-        }
+                }
               </div>
             </section>
 
@@ -622,10 +601,11 @@
                   <h2 id="heading-bookmarks" class="font-heading text-lg font-bold text-foreground">Bookmarked Reference Builds</h2>
                 </div>
                 <div class="flex items-center gap-4">
-                  ${savedProjects.length > 0
-          ? `<button type="button" data-goto-tab="saved" class="cursor-pointer font-mono text-xs text-muted-foreground hover:text-foreground">Manage (${savedProjects.length})</button>`
-          : ""
-        }
+                  ${
+                    savedProjects.length > 0
+                      ? `<button type="button" data-goto-tab="saved" class="cursor-pointer font-mono text-xs text-muted-foreground hover:text-foreground">Manage (${savedProjects.length})</button>`
+                      : ""
+                  }
                   <a href="index.html#works" class="inline-flex items-center gap-1 font-mono text-xs font-medium text-lab hover:underline">
                     <span>Works Archive</span>
                     ${ICONS.arrowRight("size-3.5")}
@@ -633,19 +613,20 @@
                 </div>
               </header>
 
-              ${savedProjects.length === 0
-          ? `
+              ${
+                savedProjects.length === 0
+                  ? `
                 <div class="rounded-lg border border-dashed border-border bg-background/80 p-5 text-xs text-muted-foreground">
                   No reference prototypes bookmarked yet. Click <strong>Save</strong> on any hardware dossier in the
                   <a href="index.html#works" class="font-medium text-lab underline underline-offset-4">Works Archive</a> to pin it here.
                 </div>
               `
-          : `
+                  : `
                 <div class="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
                   ${savedProjects
-            .slice(0, 4)
-            .map(
-              (p) => `
+                    .slice(0, 4)
+                    .map(
+                      (p) => `
                     <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="profile-interactive-card group flex h-full flex-col justify-between gap-2.5 rounded-lg border border-border bg-background p-4 transition-colors hover:border-lab/45 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <header class="flex items-start justify-between gap-2">
                         <h3 class="font-heading text-sm font-semibold text-foreground transition-colors group-hover:text-lab">${escapeHtml(p.title)}</h3>
@@ -655,11 +636,11 @@
                       <span class="font-mono text-[0.6875rem] text-muted-foreground">${escapeHtml(p.domain)} · ${escapeHtml(p.primaryPlatform)}</span>
                     </a>
                   `
-            )
-            .join("")}
+                    )
+                    .join("")}
                 </div>
               `
-        }
+              }
             </section>
           </div>
 
@@ -672,10 +653,11 @@
                 </div>
                 <div class="min-w-0 flex flex-col gap-0.5">
                   <h2 class="truncate font-heading text-lg font-bold text-foreground">${escapeHtml(user.name)}</h2>
-                  <p class="text-xs text-muted-foreground">${isFaculty
-          ? `${escapeHtml(user.designation || "Faculty Advisor")} · ${escapeHtml(user.department)}`
-          : `${escapeHtml(user.role || "Student Builder")} · ${escapeHtml(user.department)} ’${escapeHtml(String(user.batchYear || 2027).slice(-2))}`
-        }</p>
+                  <p class="text-xs text-muted-foreground">${
+                    isFaculty
+                      ? `${escapeHtml(user.designation || "Faculty Advisor")} · ${escapeHtml(user.department)}`
+                      : `${escapeHtml(user.role || "Student Builder")} · ${escapeHtml(user.department)} ’${escapeHtml(String(user.batchYear || 2027).slice(-2))}`
+                  }</p>
                   <p class="truncate font-mono text-[0.6875rem] text-muted-foreground">${escapeHtml(user.email)}</p>
                 </div>
               </div>
@@ -688,10 +670,11 @@
               <div class="flex flex-col gap-3 rounded-lg border border-border bg-background/85 p-4">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-heading text-xs font-semibold text-foreground">Lab Clearance Status</span>
-                  ${canSubmitId
-          ? `<button type="button" id="toggle-inline-id-btn" class="cursor-pointer font-mono text-[0.6875rem] font-medium text-lab hover:underline">${showInlineIdForm ? "Hide form" : "Upload ID"}</button>`
-          : ""
-        }
+                  ${
+                    canSubmitId
+                      ? `<button type="button" id="toggle-inline-id-btn" class="cursor-pointer font-mono text-[0.6875rem] font-medium text-lab hover:underline">${showInlineIdForm ? "Hide form" : "Upload ID"}</button>`
+                      : ""
+                  }
                 </div>
 
                 <div class="flex items-center justify-between gap-2">
@@ -710,36 +693,41 @@
                   ${secondClearanceBadge}
                 </div>
 
-                ${isFaculty
-          ? `
+                ${
+                  isFaculty
+                    ? `
                   <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
                     <span class="font-mono text-[0.6875rem] text-muted-foreground">Faculty: ${escapeHtml(user.facultyIdNumber || "—")}</span>
-                    ${user.emailVerified
-            ? `<button type="button" data-goto-tab="reviews" class="cursor-pointer font-mono text-xs font-medium text-lab hover:underline">Review Student IDs &rarr;</button>`
-            : `<button type="button" id="faculty-resend-verify-btn" class="cursor-pointer font-mono text-xs font-medium text-lab hover:underline">Resend Verification</button>`
-          }
+                    ${
+                      user.emailVerified
+                        ? `<button type="button" data-goto-tab="reviews" class="cursor-pointer font-mono text-xs font-medium text-lab hover:underline">Review Student IDs &rarr;</button>`
+                        : `<button type="button" id="faculty-resend-verify-btn" class="cursor-pointer font-mono text-xs font-medium text-lab hover:underline">Resend Verification</button>`
+                    }
                   </div>
                 `
-          : `
+                    : `
                   <div class="flex items-center justify-between gap-2 border-t border-border pt-2.5">
                     <span class="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">Roll: ${escapeHtml(user.collegeIdNumber || "Not set")}</span>
-                    ${user.idCardImage
-            ? `<button type="button" id="open-id-modal-btn" class="inline-flex cursor-pointer items-center gap-1 font-mono text-xs font-medium text-lab hover:underline">${ICONS.eye("size-3.5")}<span>View ID</span></button>`
-            : `<button type="button" data-goto-tab="settings" class="inline-flex cursor-pointer items-center gap-1 font-mono text-xs font-medium text-lab hover:underline">Submit ID &rarr;</button>`
-          }
+                    ${
+                      user.idCardImage
+                        ? `<button type="button" id="open-id-modal-btn" class="inline-flex cursor-pointer items-center gap-1 font-mono text-xs font-medium text-lab hover:underline">${ICONS.eye("size-3.5")}<span>View ID</span></button>`
+                        : `<button type="button" data-goto-tab="settings" class="inline-flex cursor-pointer items-center gap-1 font-mono text-xs font-medium text-lab hover:underline">Submit ID &rarr;</button>`
+                    }
                   </div>
                   ${showInlineIdForm || idFormSuccess || idFormError ? renderIdFormHtml(user, true) : ""}
                 `
-        }
+                }
 
-                ${verifyMsg
-          ? `<div role="status" class="rounded-md border border-lab/35 bg-lab-soft/45 p-2.5 text-xs font-medium text-foreground">${escapeHtml(verifyMsg)}</div>`
-          : ""
-        }
-                ${verifyErr
-          ? `<div role="alert" class="rounded-md border border-destructive/40 bg-destructive/5 p-2.5 text-xs font-medium text-destructive">${escapeHtml(verifyErr)}</div>`
-          : ""
-        }
+                ${
+                  verifyMsg
+                    ? `<div role="status" class="rounded-md border border-lab/35 bg-lab-soft/45 p-2.5 text-xs font-medium text-foreground">${escapeHtml(verifyMsg)}</div>`
+                    : ""
+                }
+                ${
+                  verifyErr
+                    ? `<div role="alert" class="rounded-md border border-destructive/40 bg-destructive/5 p-2.5 text-xs font-medium text-destructive">${escapeHtml(verifyErr)}</div>`
+                    : ""
+                }
               </div>
 
               <footer class="flex items-center justify-between gap-3 pt-1">
@@ -777,15 +765,17 @@
             </button>
           </div>
 
-          ${reviewState.actionMsg
-          ? `<div role="status" class="mb-5 flex items-center gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-3 text-xs font-medium text-foreground">${ICONS.checkCircle("size-4 text-lab")}<span>${escapeHtml(reviewState.actionMsg)}</span></div>`
-          : ""
-        }
+          ${
+            reviewState.actionMsg
+              ? `<div role="status" class="mb-5 flex items-center gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-3 text-xs font-medium text-foreground">${ICONS.checkCircle("size-4 text-lab")}<span>${escapeHtml(reviewState.actionMsg)}</span></div>`
+              : ""
+          }
 
-          ${reviewState.loading
-          ? `<p class="py-8 text-center text-sm text-muted-foreground">Loading pending student ID submissions…</p>`
-          : reviewState.error
-            ? `
+          ${
+            reviewState.loading
+              ? `<p class="py-8 text-center text-sm text-muted-foreground">Loading pending student ID submissions…</p>`
+              : reviewState.error
+                ? `
                 <div role="alert" class="space-y-3 rounded-xl border border-border bg-background p-5 text-sm">
                   <div class="flex items-start gap-2.5 text-destructive">
                     ${ICONS.alertCircle("mt-0.5 size-4 shrink-0")}
@@ -794,23 +784,24 @@
                       <p class="mt-0.5 text-xs text-muted-foreground">${escapeHtml(reviewState.error)}</p>
                     </div>
                   </div>
-                  ${reviewState.needsEmailVerification
-              ? `
+                  ${
+                    reviewState.needsEmailVerification
+                      ? `
                     <div class="flex flex-wrap gap-2">
                       <button type="button" id="faculty-resend-verify-btn" class="inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted">Resend Verification Link</button>
                       <button type="button" id="faculty-refresh-verify-btn" class="inline-flex min-h-9 cursor-pointer items-center rounded-md bg-lab px-3 text-xs font-medium text-white hover:bg-lab/90">I’ve Verified — Refresh</button>
                     </div>
                   `
-              : ""
-            }
+                      : ""
+                  }
                 </div>
               `
-            : reviewState.students.length === 0
-              ? `<div class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">All caught up — no pending Student College ID submissions in the review queue.</div>`
-              : `<div class="space-y-4">
+                : reviewState.students.length === 0
+                  ? `<div class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">All caught up — no pending Student College ID submissions in the review queue.</div>`
+                  : `<div class="space-y-4">
                     ${reviewState.students
-                .map(
-                  (st) => `
+                      .map(
+                        (st) => `
                       <article class="faculty-review-card rounded-xl border border-border bg-background p-4">
                         <div class="space-y-2">
                           <div class="flex flex-wrap items-center gap-2">
@@ -819,10 +810,11 @@
                           </div>
                           <p class="font-mono text-xs text-muted-foreground">${escapeHtml(st.department)} ’${escapeHtml(String(st.batchYear || 2027).slice(-2))} · ${escapeHtml(st.email)}</p>
                           <p class="font-mono text-xs text-foreground">Roll / ID No: <strong>${escapeHtml(st.collegeIdNumber || "—")}</strong></p>
-                          ${st.idSubmittedAt
-                      ? `<p class="font-mono text-[0.6875rem] text-muted-foreground">Submitted ${escapeHtml(String(st.idSubmittedAt).slice(0, 10))}</p>`
-                      : ""
-                    }
+                          ${
+                            st.idSubmittedAt
+                              ? `<p class="font-mono text-[0.6875rem] text-muted-foreground">Submitted ${escapeHtml(String(st.idSubmittedAt).slice(0, 10))}</p>`
+                              : ""
+                          }
                           <div class="space-y-1.5 pt-2">
                             <label for="review-note-${escapeHtml(st.id)}" class="block text-xs font-medium text-foreground">Coordinator Note (Optional)</label>
                             <input id="review-note-${escapeHtml(st.id)}" type="text" maxlength="240" placeholder="e.g. Verified against campus ID roll list" class="h-9 w-full rounded-lg border border-input bg-card px-3 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
@@ -839,57 +831,18 @@
                           </div>
                         </div>
                         <div class="flex items-center justify-center rounded-lg border border-border bg-muted p-3">
-                          ${st.idCardImage
-                      ? `<img src="${escapeHtml(st.idCardImage)}" alt="College ID card for ${escapeHtml(st.name)}" class="id-card-preview-img rounded-sm border border-border bg-white" />`
-                      : `<span class="text-xs text-muted-foreground">No ID image attached</span>`
-                    }
+                          ${
+                            st.idCardImage
+                              ? `<img src="${escapeHtml(st.idCardImage)}" alt="College ID card for ${escapeHtml(st.name)}" class="id-card-preview-img rounded-sm border border-border bg-white" />`
+                              : `<span class="text-xs text-muted-foreground">No ID image attached</span>`
+                          }
                         </div>
                       </article>
                     `
-                )
-                .join("")}
+                      )
+                      .join("")}
                   </div>`
-        }
-        </section>
-      `;
-    } else if (activeTab === "saved") {
-      panelHtml = `
-        <section class="rounded-2xl border border-border/90 bg-card p-6">
-          <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="font-heading text-lg font-semibold">Saved Reference Prototypes</h2>
-              <p class="text-xs text-muted-foreground">Builds pinned for schematic, BOM, and architecture reference.</p>
-            </div>
-            <a href="index.html#works" class="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted">Explore Works Archive</a>
-          </div>
-          ${savedProjects.length === 0
-          ? `<p class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No saved builds yet. Use the Save button on any hardware card or case study.</p>`
-          : `<div class="grid gap-4 md:grid-cols-2">
-                ${savedProjects
-            .map(
-              (p) => `
-                  <div class="flex flex-col justify-between gap-3 rounded-xl border border-border bg-background p-4">
-                    <div>
-                      <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
-                        <span>${escapeHtml(p.domain)}</span>
-                        <span>${escapeHtml(p.year)}</span>
-                      </div>
-                      <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="mt-1 block font-heading text-base font-semibold hover:text-lab">${escapeHtml(p.title)}</a>
-                      <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">${escapeHtml(p.tagline)}</p>
-                    </div>
-                    <div class="flex items-center justify-between border-t border-border/70 pt-3">
-                      <span class="font-mono text-[11px] text-muted-foreground">${escapeHtml(p.primaryPlatform)}</span>
-                      <div class="flex items-center gap-2">
-                        <button type="button" data-unsave-slug="${escapeHtml(p.slug)}" class="inline-flex h-7 cursor-pointer items-center rounded-sm border border-border px-2 text-xs text-muted-foreground hover:text-destructive">Remove</button>
-                        <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="inline-flex h-7 items-center rounded-sm bg-lab px-2.5 text-xs font-medium text-white hover:bg-lab/90">Inspect</a>
-                      </div>
-                    </div>
-                  </div>
-                `
-            )
-            .join("")}
-              </div>`
-        }
+          }
         </section>
       `;
     } else if (activeTab === "submissions") {
@@ -901,48 +854,80 @@
           </section>
 
           <div class="space-y-6 lg:col-span-5">
-            <section class="rounded-2xl border border-border/90 bg-card p-6">
-              <h2 class="mb-4 font-heading text-lg font-semibold">Your Published Submissions (${submittedBuilds.length})</h2>
-              ${submittedBuilds.length === 0
-          ? `<p class="text-sm text-muted-foreground">No custom builds submitted from this browser yet. Use the form on the left to publish one live.</p>`
-          : `<ul class="space-y-3">
+            <section class="studio-surface-card rounded-xl border border-border bg-card p-6">
+              <h2 class="mb-4 font-heading text-lg font-bold text-foreground">Your Prototype Submissions (${mySubmittedBuilds.length})</h2>
+              ${
+                mySubmittedBuilds.length === 0
+                  ? `<p class="text-sm text-muted-foreground">No builds submitted by you yet. Complete the dossier form on the left with project photos and tagged team members to publish one live.</p>`
+                  : `<ul class="space-y-3">
                     ${mySubmittedBuilds
-            .map((b) => {
-              const isComm = b.projectType === "commercial";
-              const photoCount = Array.isArray(b.galleryImages)
-                ? b.galleryImages.length
-                : 1;
-              const prodBadge = isComm
-                ? `<span class="mt-1 inline-flex items-center gap-1 rounded-full border border-copper/30 bg-copper-soft px-2 py-0.5 font-mono text-[0.625rem] font-medium text-copper">Commercial · ${escapeHtml(formatPriceInr((b.product && b.product.priceInr) || 0))}</span>`
-                : `<span class="mt-1 inline-flex items-center rounded-full border border-lab/30 bg-lab-soft px-2 py-0.5 font-mono text-[0.625rem] font-medium text-lab">${escapeHtml(b.status || "Published")}</span>`;
-              return `
-                      <li class="rounded-xl border border-border bg-background p-3.5">
-                        <div class="flex items-start justify-between gap-2">
-                          <div class="min-w-0">
-                            <a href="project.html?slug=${encodeURIComponent(b.slug)}" class="block truncate font-heading text-sm font-semibold hover:text-lab">${escapeHtml(b.title)}</a>
-                            <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(b.domain)} · ${escapeHtml(b.primaryPlatform)}</p>
-                            ${prodBadge}
+                      .map((b) => {
+                        const isComm = b.projectType === "commercial";
+                        const imgCount = Array.isArray(b.gallery) ? b.gallery.length : b.coverImage ? 1 : 0;
+                        const prodBadge = isComm
+                          ? `<span class="mt-1 inline-flex items-center gap-1 rounded-full border border-copper/30 bg-copper-soft px-2 py-0.5 font-mono text-[0.625rem] font-medium text-copper">Commercial · ${escapeHtml(formatPriceInr((b.product && b.product.priceInr) || 0))}</span>`
+                          : `<span class="mt-1 inline-flex items-center rounded-full border border-lab/30 bg-lab-soft px-2 py-0.5 font-mono text-[0.625rem] font-medium text-lab">${escapeHtml(b.status || "Published")}</span>`;
+                        return `
+                      <li class="rounded-lg border border-border bg-background p-3.5">
+                        <div class="flex items-start justify-between gap-2.5">
+                          ${
+                            b.coverImage
+                              ? `<a href="project.html?slug=${encodeURIComponent(b.slug)}" class="size-12 shrink-0 overflow-hidden rounded-md border border-border bg-muted"><img src="${escapeHtml(b.coverImage)}" alt="${escapeHtml(b.title)}" class="h-full w-full object-cover" /></a>`
+                              : ""
+                          }
+                          <div class="min-w-0 flex-1">
+                            <a href="project.html?slug=${encodeURIComponent(b.slug)}" class="block truncate font-heading text-sm font-semibold text-foreground hover:text-lab">${escapeHtml(b.title)}</a>
+                            <p class="font-mono text-[0.6875rem] text-muted-foreground">${escapeHtml(b.domain)} · ${escapeHtml(b.primaryPlatform)}${imgCount ? ` · ${imgCount} photo${imgCount === 1 ? "" : "s"}` : ""}</p>
+                            <div class="flex flex-wrap items-center gap-1.5">${prodBadge}</div>
                           </div>
                           <button type="button" data-delete-build="${escapeHtml(b.slug)}" aria-label="Delete ${escapeHtml(b.title)}" class="inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-destructive">${ICONS.trash2("size-3.5")}</button>
                         </div>
                       </li>
                     `;
-            })
-            .join("")}
+                      })
+                      .join("")}
                   </ul>`
-        }
+              }
             </section>
-            <section class="rounded-2xl border border-border/90 bg-card p-6">
+
+            <section class="studio-surface-card rounded-xl border border-border bg-card p-6">
+              <div class="mb-3 flex items-center justify-between gap-2">
+                <h2 class="font-heading text-lg font-bold text-foreground">Tagged Collaborations (${taggedCollaborations.length})</h2>
+                <span class="rounded-full bg-lab-soft px-2 py-0.5 font-mono text-[0.625rem] font-medium text-lab">Team Member</span>
+              </div>
+              ${
+                taggedCollaborations.length === 0
+                  ? `<p class="text-sm text-muted-foreground">When a Project Lead tags your account while submitting a hardware build, it appears here automatically.</p>`
+                  : `<ul class="space-y-2.5">
+                    ${taggedCollaborations
+                      .map((proj) => {
+                        const myTeamEntry = Array.isArray(proj.team)
+                          ? proj.team.find((m) => m && m.uid === (user.uid || user.id))
+                          : null;
+                        return `
+                      <li class="rounded-lg border border-border bg-background p-3">
+                        <a href="project.html?slug=${encodeURIComponent(proj.slug)}" class="block truncate font-heading text-sm font-semibold text-foreground hover:text-lab">${escapeHtml(proj.title)}</a>
+                        <p class="mt-0.5 font-mono text-[0.6875rem] text-muted-foreground">Lead: ${escapeHtml(proj.authorName || (proj.team && proj.team[0] && proj.team[0].name) || "Student Lead")}${myTeamEntry && myTeamEntry.role ? ` · Your Role: ${escapeHtml(myTeamEntry.role)}` : ""}</p>
+                      </li>
+                    `;
+                      })
+                      .join("")}
+                  </ul>`
+              }
+            </section>
+
+            <section class="studio-surface-card rounded-xl border border-border bg-card p-6">
               <div class="mb-4 flex items-center justify-between gap-2">
                 <h2 class="font-heading text-lg font-bold text-foreground">Product Orders (${productOrders.length})</h2>
                 <a href="products.html" class="font-mono text-xs font-medium text-lab hover:underline">Marketplace &rarr;</a>
               </div>
-              ${productOrders.length === 0
-          ? `<p class="text-sm text-muted-foreground">No commercial product orders placed yet. Browse <a href="products.html" class="font-medium text-lab underline underline-offset-4">Products</a> to reserve a unit.</p>`
-          : `<ul class="space-y-3">
+              ${
+                productOrders.length === 0
+                  ? `<p class="text-sm text-muted-foreground">No commercial product orders placed yet. Browse <a href="products.html" class="font-medium text-lab underline underline-offset-4">Products</a> to reserve a unit.</p>`
+                  : `<ul class="space-y-3">
                     ${productOrders
-            .map(
-              (ord) => `
+                      .map(
+                        (ord) => `
                       <li class="rounded-lg border border-border bg-background p-3.5">
                         <div class="flex items-start justify-between gap-2">
                           <div class="min-w-0">
@@ -954,10 +939,10 @@
                         </div>
                       </li>
                     `
-            )
-            .join("")}
+                      )
+                      .join("")}
                   </ul>`
-        }
+              }
             </section>
           </div>
         </div>
@@ -975,13 +960,14 @@
               <h2 class="font-heading text-lg font-bold text-foreground">Active Bench Reservations (${bookings.length})</h2>
               <a href="lab.html#inventory" class="font-mono text-xs font-medium text-lab hover:underline">Parts &amp; Gear &rarr;</a>
             </div>
-            ${bookings.length === 0
-          ? `<p class="text-sm text-muted-foreground">No bench equipment reserved yet. Pick an instrument and 2-hour window on the left.</p>`
-          : `<ul class="space-y-3">
+            ${
+              bookings.length === 0
+                ? `<p class="text-sm text-muted-foreground">No bench equipment reserved yet. Pick an instrument and 2-hour window on the left.</p>`
+                : `<ul class="space-y-3">
                   ${bookings
-            .map((bk) => {
-              const isEditing = reschedulingBookingId === bk.id;
-              return `
+                    .map((bk) => {
+                      const isEditing = reschedulingBookingId === bk.id;
+                      return `
                       <li class="rounded-lg border border-border bg-background p-3.5">
                         <div class="flex items-start justify-between gap-3">
                           <div class="min-w-0">
@@ -997,8 +983,9 @@
                             <button type="button" data-cancel-booking="${escapeHtml(bk.id)}" class="inline-flex h-7 cursor-pointer items-center rounded-sm border border-border bg-card px-2 text-xs text-muted-foreground hover:text-destructive">Cancel</button>
                           </div>
                         </div>
-                        ${isEditing
-                  ? `
+                        ${
+                          isEditing
+                            ? `
                           <form data-resched-form="${escapeHtml(bk.id)}" class="mt-3 grid gap-2 border-t border-border pt-3 sm:grid-cols-3">
                             <input name="date" type="date" required value="${escapeHtml(bk.date)}" class="h-8 rounded-md border border-input bg-card px-2 font-mono text-xs" />
                             <select name="slot" class="h-8 rounded-md border border-input bg-card px-2 font-mono text-xs">
@@ -1010,14 +997,14 @@
                             </div>
                           </form>
                         `
-                  : ""
-                }
+                            : ""
+                        }
                       </li>
                     `;
-            })
-            .join("")}
+                    })
+                    .join("")}
                 </ul>`
-        }
+            }
           </section>
         </div>
       `;
@@ -1026,10 +1013,10 @@
       const filteredSaved = !sq
         ? savedProjects
         : savedProjects.filter((p) =>
-          `${p.title} ${p.domain} ${p.primaryPlatform} ${p.tagline}`
-            .toLowerCase()
-            .includes(sq)
-        );
+            `${p.title} ${p.domain} ${p.primaryPlatform} ${p.tagline}`
+              .toLowerCase()
+              .includes(sq)
+          );
 
       panelHtml = `
         <section class="studio-surface-card rounded-xl border border-border bg-card p-6 flex flex-col gap-5">
@@ -1039,44 +1026,68 @@
               <p class="text-xs text-muted-foreground">Saved schematics, KiCad projects, and enclosure CAD files from the IEDC hardware archive.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
-              ${savedProjects.length > 0
-          ? `<input id="saved-filter-input" type="search" value="${escapeHtml(savedQuery)}" placeholder="Filter saved builds…" aria-label="Filter saved builds" class="h-9 w-52 rounded-md border border-input bg-background px-3 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />`
-          : ""
-        }
+              ${
+                savedProjects.length > 0
+                  ? `<input id="saved-filter-input" type="search" value="${escapeHtml(savedQuery)}" placeholder="Filter saved builds…" aria-label="Filter saved builds" class="h-9 w-52 rounded-md border border-input bg-background px-3 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />`
+                  : ""
+              }
               <a href="index.html#works" class="inline-flex min-h-9 items-center rounded-md border border-border bg-background px-3.5 text-xs font-medium text-foreground hover:bg-muted">Browse Works Archive</a>
             </div>
           </div>
 
-          ${savedProjects.length === 0
-          ? `<p class="rounded-lg border border-dashed border-border bg-background/80 p-8 text-center text-sm text-muted-foreground">No saved builds yet. Use the <strong>Save</strong> button on any hardware card or case study.</p>`
-          : filteredSaved.length === 0
-            ? `<p class="rounded-lg border border-dashed border-border bg-background/80 p-8 text-center text-xs text-muted-foreground">No saved builds matched “${escapeHtml(savedQuery)}”.</p>`
-            : `<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          ${
+            savedProjects.length === 0
+              ? `<p class="rounded-lg border border-dashed border-border bg-background/80 p-8 text-center text-sm text-muted-foreground">No saved builds yet. Use <strong>Save for Future Build</strong> on any peer project card or dossier page to bookmark it for your next lab build.</p>`
+              : filteredSaved.length === 0
+                ? `<p class="rounded-lg border border-dashed border-border bg-background/80 p-8 text-center text-xs text-muted-foreground">No saved builds matched “${escapeHtml(savedQuery)}”.</p>`
+                : `<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 ${filteredSaved
-              .map(
-                (p) => `
+                  .map((p) => {
+                    const noteVal = savedNotes[p.slug] || "";
+                    const isMine =
+                      user && p.authorUid && p.authorUid === (user.uid || user.id);
+                    const authorLabel = p.authorName || (p.team && p.team[0] && p.team[0].name) || "IEDC Builder";
+                    return `
                   <article class="profile-interactive-card flex flex-col justify-between gap-3 rounded-lg border border-border bg-background p-4">
-                    <div>
-                      <div class="flex items-center justify-between gap-2 font-mono text-[0.6875rem] text-muted-foreground">
-                        <span class="text-lab">${escapeHtml(p.domain)}</span>
-                        <span>${escapeHtml(p.year)}</span>
+                    <div class="space-y-2.5">
+                      <div class="flex items-start gap-3">
+                        ${
+                          p.coverImage
+                            ? `<a href="project.html?slug=${encodeURIComponent(p.slug)}" class="size-12 shrink-0 overflow-hidden rounded-md border border-border bg-muted"><img src="${escapeHtml(p.coverImage)}" alt="${escapeHtml(p.title)}" class="h-full w-full object-cover" /></a>`
+                            : ""
+                        }
+                        <div class="min-w-0 flex-1">
+                          <div class="flex flex-wrap items-center justify-between gap-1 font-mono text-[0.6875rem] text-muted-foreground">
+                            <span class="text-lab">${escapeHtml(p.domain)}</span>
+                            <span class="rounded border border-border px-1.5 py-0.5 text-[10px]">${isMine ? "Yours" : "Peer Build"}</span>
+                          </div>
+                          <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="mt-1 block truncate font-heading text-base font-semibold text-foreground hover:text-lab">${escapeHtml(p.title)}</a>
+                          <p class="truncate font-mono text-[10px] text-muted-foreground">By ${escapeHtml(authorLabel)} · ${escapeHtml(p.year)}</p>
+                        </div>
                       </div>
-                      <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="mt-1 block font-heading text-base font-semibold text-foreground hover:text-lab">${escapeHtml(p.title)}</a>
-                      <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">${escapeHtml(p.tagline)}</p>
+                      <p class="line-clamp-2 text-xs text-muted-foreground">${escapeHtml(p.tagline)}</p>
+                      <div class="space-y-1 rounded-md border border-border/80 bg-card p-2">
+                        <label class="block font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Future Build Note</label>
+                        <div class="flex items-center gap-1.5">
+                          <input type="text" data-future-note-input="${escapeHtml(p.slug)}" value="${escapeHtml(noteVal)}" placeholder="Parts or changes for your build…" class="h-7 min-w-0 flex-1 rounded-sm border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring" />
+                          <button type="button" data-save-future-note="${escapeHtml(p.slug)}" class="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-sm bg-lab px-2 text-[11px] font-medium text-white hover:bg-lab/90">Save</button>
+                        </div>
+                      </div>
                     </div>
-                    <div class="flex items-center justify-between border-t border-border pt-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                       <span class="truncate font-mono text-[0.6875rem] text-muted-foreground">${escapeHtml(p.primaryPlatform)}</span>
-                      <div class="flex shrink-0 items-center gap-2">
+                      <div class="flex shrink-0 items-center gap-1.5">
                         <button type="button" data-unsave-slug="${escapeHtml(p.slug)}" class="inline-flex h-7 cursor-pointer items-center rounded-sm border border-border px-2 text-xs text-muted-foreground hover:text-destructive">Remove</button>
+                        <a href="lab.html?ref=${encodeURIComponent(p.slug)}#book" class="inline-flex h-7 items-center rounded-sm border border-border px-2 text-xs font-medium text-foreground hover:bg-muted">Bench</a>
                         <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="inline-flex h-7 items-center rounded-sm bg-lab px-2.5 text-xs font-medium text-white hover:bg-lab/90">Inspect</a>
                       </div>
                     </div>
                   </article>
-                `
-              )
-              .join("")}
+                `;
+                  })
+                  .join("")}
               </div>`
-        }
+          }
         </section>
       `;
     } else if (activeTab === "settings") {
@@ -1089,10 +1100,11 @@
               ${ICONS.settings("size-4 text-lab")}
               <span>Member Profile &amp; Lab Preferences</span>
             </h2>
-            ${settingsMsg
-          ? `<div role="status" class="mb-4 flex items-center gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-3 text-xs font-medium text-foreground">${ICONS.checkCircle("size-4 text-lab")}<span>${escapeHtml(settingsMsg)}</span></div>`
-          : ""
-        }
+            ${
+              settingsMsg
+                ? `<div role="status" class="mb-4 flex items-center gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-3 text-xs font-medium text-foreground">${ICONS.checkCircle("size-4 text-lab")}<span>${escapeHtml(settingsMsg)}</span></div>`
+                : ""
+            }
             <form id="profile-settings-form" class="space-y-4">
               <div class="grid gap-4 sm:grid-cols-2">
                 <div class="space-y-1.5">
@@ -1138,101 +1150,155 @@
                 ${isFaculty ? (user.emailVerified ? "Email Verified" : "Pending Email") : escapeHtml(idMeta.label)}
               </span>
             </div>
-            <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <h1 class="font-heading text-2xl font-bold text-foreground sm:text-3xl">${escapeHtml(user.name)}</h1>
-                ${isFaculty
-          ? `<span class="rounded bg-lab-soft px-2 py-0.5 font-mono text-[11px] font-medium text-lab">${escapeHtml(user.designation || "Faculty Advisor")}</span>
-                       <span class="rounded px-2 py-0.5 font-mono text-[11px] font-medium ${user.emailVerified ? "bg-lab-soft text-lab" : "bg-copper-soft text-copper"}">${user.emailVerified ? "Official Email Verified" : "Email Unverified"}</span>`
-          : `<span class="rounded bg-lab-soft px-2 py-0.5 font-mono text-[11px] font-medium text-lab">${escapeHtml(user.clearanceLevel)}</span>
-                       <span class="rounded px-2 py-0.5 font-mono text-[11px] font-medium ${getIdStatusMeta(user.idVerificationStatus || "Not Submitted").cls}">${escapeHtml(getIdStatusMeta(user.idVerificationStatus || "Not Submitted").label)}</span>`
-        }
+
+            ${
+              user.collegeIdNumber
+                ? `<p class="font-mono text-xs text-foreground">ID / Roll No: <strong>${escapeHtml(user.collegeIdNumber)}</strong></p>`
+                : ""
+            }
+            ${
+              user.idCardImage
+                ? `
+              <div class="overflow-hidden rounded-lg border border-border bg-muted p-2.5">
+                <img src="${escapeHtml(user.idCardImage)}" alt="Uploaded college ID card" class="mx-auto max-h-48 rounded-sm border border-border bg-white object-contain" />
               </div>
             `
                 : ""
-    }
-            ${ isFaculty ? `<p class="text-xs text-muted-foreground">Faculty accounts verify via official institution email.</p>` : renderIdFormHtml(user, false) }
-          </section >
-        </div >
+            }
+            ${isFaculty ? `<p class="text-xs text-muted-foreground">Faculty accounts verify via official institution email.</p>` : renderIdFormHtml(user, false)}
+          </section>
+        </div>
       `;
     }
 
     root.innerHTML = `
-      < div class="flex flex-col gap-6" >
-        < !--Dashboard Title & Quick Actions Header-- >
+      <div class="flex flex-col gap-6">
+        <!-- Dashboard Title & Quick Actions Header -->
         <section aria-label="Workbench overview header" class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div class="flex flex-col gap-1">
             <div class="flex flex-wrap items-center gap-3">
               <h1 class="font-heading text-[clamp(1.75rem,3vw,2.35rem)] leading-tight font-bold tracking-[-0.02em] text-foreground">
-                ${isFaculty ? "Faculty Workbench" : "Student Workbench"}
+                ${isAdmin ? "Developer Admin Workbench" : isFaculty ? "Faculty Workbench" : "Student Workbench"}
               </h1>
               <span role="status" class="inline-flex items-center gap-1.5 rounded-full border border-lab/30 bg-lab-soft px-2.5 py-1 font-mono text-[0.6875rem] font-medium text-lab">
                 <span aria-hidden="true" class="bp-pulse-node inline-block size-2 rounded-full bg-lab"></span>
                 <span>Lab Operational</span>
               </span>
+              ${
+                isAdmin
+                  ? `<span class="inline-flex items-center gap-1.5 rounded-full border border-copper/35 bg-copper-soft px-2.5 py-1 font-mono text-[0.6875rem] font-medium text-copper">Developer Admin</span>`
+                  : ""
+              }
             </div>
             <p class="text-sm text-muted-foreground">
               Welcome back, ${escapeHtml(user.name)} · ${escapeHtml(user.department || "ECE")} ’${escapeHtml(String(user.batchYear || 2027).slice(-2))} · ${escapeHtml(siteConfig.location)}
             </p>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2.5">
-            <a href="lab.html#book" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">
-              ${ICONS.wrench("size-3.5")}
-              <span>Lab Bench</span>
-            </a>
-            <button type="button" id="profile-signout" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">
-              ${ICONS.logOut("size-3.5")}
-              <span>Sign Out</span>
+          <div class="flex flex-wrap items-center gap-3">
+            ${
+              isAdmin
+                ? `<a href="admin.html" class="hero-cta-btn inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-copper/40 bg-copper-soft px-4 py-2 text-xs font-medium text-copper shadow-2xs transition-colors hover:bg-copper hover:text-white">${ICONS.shieldCheck("size-4")}<span>Admin Control Panel</span></a>`
+                : ""
+            }
+            <button type="button" id="wb-quick-book" class="hero-cta-btn inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-xs font-medium text-foreground shadow-2xs transition-colors hover:border-lab/40 hover:text-lab">
+              ${ICONS.calendarCheck("size-4 text-lab")}
+              <span>Reserve Bench Slot</span>
+            </button>
+            <button type="button" id="wb-quick-submit" class="hero-cta-btn inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-lab">
+              ${ICONS.plusCircle("size-4")}
+              <span>Submit New Prototype</span>
             </button>
           </div>
-        </div>
+        </section>
 
-        <dl class="mt-6 grid grid-cols-3 gap-4 border-t border-border/70 pt-5 sm:max-w-lg">
-          <div>
-            <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Saved</dt>
-            <dd class="mt-0.5 font-heading text-2xl font-bold tabular-nums">${savedProjects.length}</dd>
-          </div>
-          <div>
-            <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Submissions</dt>
-            <dd class="mt-0.5 font-heading text-2xl font-bold tabular-nums">${submittedBuilds.length}</dd>
-          </div>
-          <div>
-            <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Bookings</dt>
-            <dd class="mt-0.5 font-heading text-2xl font-bold tabular-nums">${bookings.length}</dd>
-          </div>
-        </dl>
-      </section >
+        <!-- Glanceable 4-Card Metrics Strip -->
+        <section id="profile-metrics-strip" aria-label="Lab activity metrics" class="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <button type="button" data-goto-tab="bookings" class="studio-surface-card profile-metric-card flex h-full cursor-pointer flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 text-left">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-xs text-muted-foreground">Active Bench Bookings</span>
+              ${ICONS.calendarCheck("size-4 text-lab")}
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span data-wb-counter="${bookings.length}" class="font-heading text-2xl font-bold tabular-nums text-foreground">${bookings.length}</span>
+              <span class="text-xs text-muted-foreground">${bookings.length === 1 ? "upcoming slot" : "upcoming slots"}</span>
+            </div>
+            <p class="truncate font-mono text-xs tabular-nums text-lab">
+              ${nextBooking ? `Next: ${escapeHtml(nextBooking.toolName)} · ${escapeHtml(nextBooking.slot.split(" ")[0])}` : "Reserve a 2-hour slot"}
+            </p>
+          </button>
 
-        < !--Segmented Workbench Navigation Tabs-- >
-      <div class="flex flex-col gap-6">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div role="tablist" aria-label="Workbench sections" class="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-secondary/70 p-1">
-            ${tabDefs
-              .map((t) => {
-                const sel = t.id === activeTab;
-                return `
+          <button type="button" data-goto-tab="submissions" class="studio-surface-card profile-metric-card flex h-full cursor-pointer flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 text-left">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-xs text-muted-foreground">Prototype Submissions</span>
+              ${ICONS.circuitBoard("size-4 text-lab")}
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span data-wb-counter="${mySubmittedBuilds.length}" class="font-heading text-2xl font-bold tabular-nums text-foreground">${mySubmittedBuilds.length}</span>
+              <span class="text-xs text-muted-foreground">${mySubmittedBuilds.length === 1 ? "hardware build" : "hardware builds"}</span>
+            </div>
+            <p class="truncate font-mono text-xs tabular-nums text-muted-foreground">
+              ${commercialCount} Commercial · ${academicCount} Academic
+            </p>
+          </button>
+
+          <a href="lab.html#inventory" class="studio-surface-card profile-metric-card flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 text-left">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-xs text-muted-foreground">Checked-Out Lab Gear</span>
+              ${ICONS.wrench("size-4 text-lab")}
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span data-wb-counter="${componentRequests.length}" class="font-heading text-2xl font-bold tabular-nums text-foreground">${componentRequests.length}</span>
+              <span class="text-xs text-muted-foreground">${componentRequests.length === 1 ? "requested item" : "instruments / parts"}</span>
+            </div>
+            <p class="truncate font-mono text-xs tabular-nums text-muted-foreground">
+              ${nextReq ? (nextReq.returnDate ? `Due ${escapeHtml(nextReq.returnDate)}` : `${escapeHtml(nextReq.status || "Pending")} · Locker B`) : "Request parts at Locker B"}
+            </p>
+          </a>
+
+          <button type="button" data-goto-tab="saved" class="studio-surface-card profile-metric-card flex h-full cursor-pointer flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 text-left">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-xs text-muted-foreground">Bookmarked Builds</span>
+              ${ICONS.bookmark("size-4 text-lab", true)}
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span data-wb-counter="${savedProjects.length}" class="font-heading text-2xl font-bold tabular-nums text-foreground">${savedProjects.length}</span>
+              <span class="text-xs text-muted-foreground">${savedProjects.length === 1 ? "reference project" : "reference projects"}</span>
+            </div>
+            <p class="font-mono text-xs text-muted-foreground">From Works Archive</p>
+          </button>
+        </section>
+
+        <!-- Segmented Workbench Navigation Tabs -->
+        <div class="flex flex-col gap-6">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div role="tablist" aria-label="Workbench sections" class="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-secondary/70 p-1">
+              ${tabDefs
+                .map((t) => {
+                  const sel = t.id === activeTab;
+                  return `
                     <button
                       type="button"
                       role="tab"
                       aria-selected="${sel ? "true" : "false"}"
                       tabindex="${sel ? "0" : "-1"}"
                       data-profile-tab="${t.id}"
-                      class="inline-flex min-h-9 cursor-pointer items-center rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${sel
-                    ? "border-border bg-card text-foreground shadow-2xs"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                  }"
+                      class="inline-flex min-h-9 cursor-pointer items-center rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                        sel
+                          ? "border-border bg-card text-foreground shadow-2xs"
+                          : "border-transparent text-muted-foreground hover:text-foreground"
+                      }"
                     >${escapeHtml(t.label)}</button>
                   `;
-              })
-              .join("")}
+                })
+                .join("")}
+            </div>
           </div>
-        </div>
 
-        <div id="profile-tab-panel" role="tabpanel">${panelHtml}</div>
+          <div id="profile-tab-panel" role="tabpanel">${panelHtml}</div>
+        </div>
       </div>
-      </div >
-      `;
+    `;
 
     // GSAP Motion: Initial entrance counters, makerspace bars, and swap polish
     if (window.gsap && !window.IEDCMotion?.isReducedMotion()) {
@@ -1311,7 +1377,7 @@
         if (nextIdx !== null) {
           e.preventDefault();
           const nextId = tabBtns[nextIdx].getAttribute("data-profile-tab");
-          switchTab(nextId, `[data - profile - tab="${nextId}"]`);
+          switchTab(nextId, `[data-profile-tab="${nextId}"]`);
         }
       });
     });
@@ -1376,18 +1442,30 @@
       });
     });
 
-    root.querySelectorAll("[data-save-note-btn]").forEach((btn) => {
+    root.querySelectorAll("[data-save-future-note]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const slug = btn.getAttribute("data-save-note-btn") || "";
-        const input = root.querySelector(
-          `[data - future - note - input= "${CSS && CSS.escape ? CSS.escape(slug) : slug}"]`
-        );
-        if (input && auth.setSavedNote) {
-          auth.setSavedNote(slug, input.value || "");
-          btn.textContent = "Saved";
-          setTimeout(() => {
-            if (btn.isConnected) btn.textContent = "Save Note";
-          }, 1200);
+        const slug = btn.getAttribute("data-save-future-note") || "";
+        const safeSlug =
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? CSS.escape(slug)
+            : slug.replace(/["\\]/g, "\\$&");
+        const inputEl = root.querySelector(`[data-future-note-input="${safeSlug}"]`);
+        if (inputEl && auth.setSavedNote) {
+          auth.setSavedNote(slug, inputEl.value || "");
+          render();
+        }
+      });
+    });
+
+    root.querySelectorAll("[data-future-note-input]").forEach((inputEl) => {
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const slug = inputEl.getAttribute("data-future-note-input") || "";
+          if (auth.setSavedNote) {
+            auth.setSavedNote(slug, inputEl.value || "");
+            render();
+          }
         }
       });
     });
@@ -1503,7 +1581,7 @@
       btn.addEventListener("click", async () => {
         const studentUid = btn.getAttribute("data-review-uid") || "";
         const decision = btn.getAttribute("data-review-decision") || "Rejected";
-        const noteEl = document.getElementById(`review - note - ${ studentUid } `);
+        const noteEl = document.getElementById(`review-note-${studentUid}`);
         const note = noteEl ? noteEl.value : "";
         const res = await auth.reviewStudentIdVerification(studentUid, {
           decision,
@@ -1639,9 +1717,9 @@
   function render() {
     if (auth.isReady && !auth.isReady()) {
       root.innerHTML = `
-      < div class="studio-surface-card rounded-xl border border-border bg-card p-8 text-sm text-muted-foreground" >
-        Connecting to your Firebase lab workbench…
-        </div >
+        <div class="studio-surface-card rounded-xl border border-border bg-card p-8 text-sm text-muted-foreground">
+          Connecting to your Firebase lab workbench…
+        </div>
       `;
       return;
     }

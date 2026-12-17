@@ -46,7 +46,27 @@
   const project = matched || getFeaturedProject(allProjects);
   const root = document.getElementById("project-detail-root");
 
-  if (!root || !project) return;
+  if (!root) return;
+  if (!project) {
+    root.innerHTML = `
+      <div class="mx-auto max-w-lg py-16">
+        <div class="rounded-xl border border-dashed border-border bg-card p-8 text-center shadow-xs">
+          <div class="mx-auto mb-4 inline-flex size-12 items-center justify-center rounded-xl border border-lab/30 bg-lab-soft text-lab">
+            ${ICONS.circuitBoard("size-6")}
+          </div>
+          <h1 class="font-heading text-2xl font-bold text-foreground">No Hardware Dossier Available</h1>
+          <p class="mt-2 text-sm text-muted-foreground">
+            ${missingSlug ? `No published hardware build matches "${escapeHtml(missingSlug)}".` : "The hardware archive currently has no published student builds yet."}
+          </p>
+          <div class="mt-6 flex flex-wrap justify-center gap-3">
+            <a href="lab.html#submit" class="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab">Submit First Build</a>
+            <a href="index.html#works" class="inline-flex h-10 items-center rounded-md border border-border bg-background px-5 text-sm font-medium hover:bg-muted">Back to Archive</a>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
 
   document.title = `${project.title} | ${siteConfig.shortName}`;
 

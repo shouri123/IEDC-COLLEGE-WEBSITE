@@ -34,11 +34,20 @@
   }
 
   // Hero Metadata & Metrics
-  const years = getUniqueYears();
-  const yearsRange =
-    years.length > 1
-      ? `${years[years.length - 1]}–${years[0]}`
-      : String(years[0]);
+  function computeYearsRange() {
+    const liveProjects = getAllGalleryProjects();
+    const liveYears = Array.from(
+      new Set(
+        liveProjects
+          .map((p) => Number(p && p.year))
+          .filter((y) => Number.isFinite(y) && y > 0)
+      )
+    ).sort((a, b) => b - a);
+    const list = liveYears.length > 0 ? liveYears : getUniqueYears();
+    if (list.length > 1) return `${list[list.length - 1]}–${list[0]}`;
+    if (list.length === 1) return String(list[0]);
+    return String(new Date().getFullYear());
+  }
 
   const elLoc = document.getElementById("hero-location");
   const elStmt = document.getElementById("hero-statement");
@@ -324,12 +333,17 @@
     );
   }
 
+  function renderHeroMetrics() {
+    const allLive = getAllGalleryProjects();
+    if (elBuilds) elBuilds.textContent = String(allLive.length).padStart(2, "0");
+    if (elDomains) elDomains.textContent = String(HARDWARE_DOMAINS.length).padStart(2, "0");
+    if (elCohorts) elCohorts.textContent = computeYearsRange();
+  }
+
   if (elLoc) elLoc.textContent = siteConfig.location;
   if (elStmt) startHeroTyping(elStmt, siteConfig.heroStatement);
   if (elSub) elSub.textContent = siteConfig.heroSubhead;
-  if (elBuilds) elBuilds.textContent = String(HARDWARE_PROJECTS.length).padStart(2, "0");
-  if (elDomains) elDomains.textContent = String(HARDWARE_DOMAINS.length).padStart(2, "0");
-  if (elCohorts) elCohorts.textContent = yearsRange;
+  renderHeroMetrics();
   if (elCtaLoc) elCtaLoc.textContent = siteConfig.location;
 
   const tickerEl = document.getElementById("hero-ticker");
@@ -386,15 +400,10 @@
     });
   }
 
-  // Hero Interactive Studio Showcase (3 flagship specimens + pins + CAD blueprint)
+  // Hero Interactive Studio Showcase (up to 3 flagship specimens + pins + CAD blueprint)
   const specimenRoot = document.getElementById("hero-specimen-deck");
-  const specimenSlugs = [
-    "autonomous-warehouse-rover",
-    "emg-bionic-prosthetic-hand",
-    "artix7-fpga-dsp-analyzer",
-  ];
   const SPECIMEN_BLUEPRINTS = {
-    "autonomous-warehouse-rover": `
+    default: `
       <svg viewBox="0 0 640 400" class="size-full" fill="none" aria-hidden="true">
         <defs>
           <pattern id="bp-agv-grid" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -415,67 +424,18 @@
           <line x1="200" y1="322" x2="200" y2="338" stroke-width="1"/>
           <line x1="440" y1="322" x2="440" y2="338" stroke-width="1"/>
         </g>
-        <g fill="#0e5a4c" font-family="IBM Plex Mono, monospace" font-size="11">
-          <text x="320" y="348" text-anchor="middle">CHASSIS WIDTH 460 mm · ±2.5 cm SLAM</text>
-          <text x="320" y="234" text-anchor="middle" fill="#9e4314">JETSON ORIN NANO + STM32F405 CAN</text>
-          <text x="320" y="76" text-anchor="middle">360° RPLIDAR A2M12 SCAN PLANE</text>
-        </g>
-      </svg>
-    `,
-    "emg-bionic-prosthetic-hand": `
-      <svg viewBox="0 0 640 400" class="size-full" fill="none" aria-hidden="true">
-        <defs>
-          <pattern id="bp-emg-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-            <path d="M 24 0 L 0 0 0 24" stroke="#0e5a4c" stroke-opacity="0.16" stroke-width="0.8"/>
-          </pattern>
-        </defs>
-        <rect width="640" height="400" fill="url(#bp-emg-grid)"/>
-        <g stroke="#0e5a4c" stroke-width="1.5">
-          <rect x="240" y="155" width="160" height="118" rx="14" fill="#ffffff" fill-opacity="0.72"/>
-          <rect x="246" y="74" width="26" height="72" rx="6" fill="#e4eeeb" fill-opacity="0.65"/>
-          <rect x="284" y="60" width="26" height="86" rx="6" fill="#e4eeeb" fill-opacity="0.65"/>
-          <rect x="322" y="64" width="26" height="82" rx="6" fill="#e4eeeb" fill-opacity="0.65"/>
-          <rect x="360" y="84" width="26" height="62" rx="6" fill="#e4eeeb" fill-opacity="0.65"/>
-          <rect x="180" y="182" width="50" height="26" rx="6" stroke="#9e4314"/>
-          <path d="M259 155 V295 M297 155 V295 M335 155 V295 M373 155 V295" stroke="#9e4314" stroke-dasharray="4 3"/>
-          <rect x="260" y="295" width="120" height="46" rx="4" fill="#ffffff" fill-opacity="0.75"/>
-        </g>
-        <g fill="#0e5a4c" font-family="IBM Plex Mono, monospace" font-size="11">
-          <text x="320" y="42" text-anchor="middle">PA12 CARBON-NYLON TENDON LINKAGE</text>
-          <text x="320" y="322" text-anchor="middle" fill="#9e4314">INA333 EMG AFE + RP2040 (85 ms)</text>
-        </g>
-      </svg>
-    `,
-    "artix7-fpga-dsp-analyzer": `
-      <svg viewBox="0 0 640 400" class="size-full" fill="none" aria-hidden="true">
-        <defs>
-          <pattern id="bp-fpga-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-            <path d="M 24 0 L 0 0 0 24" stroke="#0e5a4c" stroke-opacity="0.16" stroke-width="0.8"/>
-          </pattern>
-        </defs>
-        <rect width="640" height="400" fill="url(#bp-fpga-grid)"/>
-        <g stroke="#0e5a4c" stroke-width="1.5">
-          <rect x="76" y="148" width="108" height="88" rx="6" fill="#ffffff" fill-opacity="0.75"/>
-          <rect x="236" y="128" width="166" height="128" rx="6" stroke="#9e4314" fill="#ffffff" fill-opacity="0.8"/>
-          <rect x="454" y="148" width="112" height="88" rx="6" fill="#ffffff" fill-opacity="0.75"/>
-          <path d="M184 192 H236 M402 192 H454" stroke-width="2" marker-end="url(#arrow)"/>
-          <path d="M96 310 C130 310 144 265 178 278 C210 290 226 318 260 284 C294 252 318 320 358 292 C398 264 420 308 462 308 H548" stroke="#9e4314" stroke-width="1.6"/>
-        </g>
-        <g fill="#0e5a4c" font-family="IBM Plex Mono, monospace" font-size="11">
-          <text x="130" y="188" text-anchor="middle">BNC + OPA1612</text>
-          <text x="130" y="206" text-anchor="middle">CS5361 24-BIT</text>
-          <text x="319" y="184" text-anchor="middle" fill="#9e4314">ARTIX-7 XC7A35T</text>
-          <text x="319" y="204" text-anchor="middle">1024-PT SDF FFT</text>
-          <text x="510" y="188" text-anchor="middle">SPI 60 FPS</text>
-          <text x="510" y="206" text-anchor="middle">IPS READOUT</text>
-          <text x="320" y="346" text-anchor="middle">192 kSPS · 96 dB DYNAMIC RANGE · 5.3 ms LATENCY</text>
+        <g fill="#0e5a4c" font-family="ui-monospace,monospace" font-size="10">
+          <text x="320" y="150" text-anchor="middle">MCU</text>
+          <text x="320" y="233" text-anchor="middle">POWER / I/O BUS</text>
+          <text x="320" y="348" text-anchor="middle">IEDC HARDWARE BENCH SCHEMATIC</text>
         </g>
       </svg>
     `,
   };
-  const specimens = specimenSlugs
-    .map((slug) => getProjectBySlug(slug))
-    .filter(Boolean);
+  function getSpecimenList() {
+    return getAllGalleryProjects().slice(0, 3);
+  }
+  let specimens = getSpecimenList();
   let activeSpecimenIdx = 0;
   let activeHeroPinId =
     (specimens[0] && specimens[0].calloutPins && specimens[0].calloutPins[0]?.id) ||
@@ -484,14 +444,48 @@
   let specimenDeckMounted = false;
 
   function renderSpecimenDeck(focusSelector, motionMode) {
-    if (!specimenRoot || specimens.length === 0) return;
+    specimens = getSpecimenList();
+    if (!specimenRoot) return;
+    if (specimens.length === 0) {
+      specimenRoot.innerHTML = `
+        <div class="min-w-0 overflow-hidden rounded-xl border border-dashed border-border bg-card p-6 sm:p-8 shadow-sm">
+          <div class="flex items-center justify-between gap-2 border-b border-border pb-3 font-mono text-xs text-muted-foreground">
+            <span class="inline-flex items-center gap-2 text-lab">
+              <span aria-hidden="true" class="size-2 rounded-full bg-lab"></span>
+              <span>BENCH SPECIMEN DECK</span>
+            </span>
+            <span>00 / 00</span>
+          </div>
+          <div class="py-8 text-center">
+            <div class="mx-auto mb-3 inline-flex size-10 items-center justify-center rounded-lg border border-lab/25 bg-lab-soft text-lab">
+              ${ICONS.circuitBoard("size-5")}
+            </div>
+            <h2 class="font-heading text-lg font-bold text-foreground">No Student Hardware Published Yet</h2>
+            <p class="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
+              Live bench prototypes submitted by registered IEDC students will appear here with CAD overlays, subsystem specs, and build dossiers.
+            </p>
+            <div class="mt-5 flex flex-wrap justify-center gap-2.5">
+              <a href="lab.html#submit" class="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors hover:bg-lab">
+                ${ICONS.plusCircle("size-3.5")}
+                <span>Submit First Build</span>
+              </a>
+              <a href="lab.html#book" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-4 text-xs font-medium text-foreground transition-colors hover:border-lab/40 hover:text-lab">
+                <span>Reserve Lab Bench</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+    if (activeSpecimenIdx >= specimens.length) activeSpecimenIdx = 0;
     const current = specimens[activeSpecimenIdx] || specimens[0];
     const pins = current.calloutPins || [];
     const selectedPin =
       pins.find((p) => p.id === activeHeroPinId) || pins[0] || null;
     if (selectedPin) activeHeroPinId = selectedPin.id;
     const blueprintSvg =
-      SPECIMEN_BLUEPRINTS[current.slug] || SPECIMEN_BLUEPRINTS["autonomous-warehouse-rover"];
+      SPECIMEN_BLUEPRINTS[current.slug] || SPECIMEN_BLUEPRINTS.default;
 
     const pinsHtml = pins
       .map((pin, idx) => {
@@ -789,12 +783,20 @@
       window.IEDCAuth && typeof window.IEDCAuth.getSiteSettings === "function"
         ? window.IEDCAuth.getSiteSettings()
         : null;
-    const targetSlug = (settings && settings.featuredSlug) || "mppt-solar-micro-inverter";
+    const targetSlug = (settings && settings.featuredSlug) || "";
     const featuredBuild =
-      getProjectBySlug(targetSlug, pool) ||
-      getProjectBySlug("mppt-solar-micro-inverter", pool) ||
-      pool[0];
-    if (!featuredBuild) return;
+      (targetSlug ? getProjectBySlug(targetSlug, pool) : null) || pool[0] || null;
+    if (!featuredBuild) {
+      botmRoot.innerHTML = `
+        <div class="rounded-xl border border-dashed border-border bg-card p-6 text-center shadow-xs">
+          <p class="font-mono text-xs uppercase tracking-wider text-lab">Build of the Month</p>
+          <h3 class="mt-2 font-heading text-lg font-bold text-foreground">No Featured Student Prototype Yet</h3>
+          <p class="mx-auto mt-1 max-w-lg text-xs text-muted-foreground">Once students publish projects or the admin selects a Build of the Month, the spotlight dossier appears here.</p>
+          <a href="lab.html#submit" class="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-lab">Submit Hardware Dossier</a>
+        </div>
+      `;
+      return;
+    }
     const specTags = (featuredBuild.keySpecs || [])
       .slice(0, 4)
       .map((s) => `${s.label}: ${s.value}`);
@@ -844,7 +846,12 @@
 
   // Selected Spreads (#selected)
   const spreadsRoot = document.getElementById("selected-spreads");
-  const selectedProjects = getSelectedProjects();
+  function getLiveSelectedProjects() {
+    const curated = getSelectedProjects();
+    if (curated.length > 0) return curated;
+    return getAllGalleryProjects().slice(0, 2);
+  }
+  let selectedProjects = getLiveSelectedProjects();
   const activePinsBySlug = {};
   selectedProjects.forEach((p) => {
     if (p.calloutPins && p.calloutPins[0]) {
@@ -854,6 +861,23 @@
 
   function renderSelectedSpreads(focusTargetSelector, swappedSlug) {
     if (!spreadsRoot) return;
+    selectedProjects = getLiveSelectedProjects();
+    if (selectedProjects.length === 0) {
+      spreadsRoot.innerHTML = `
+        <div class="rounded-xl border border-dashed border-border bg-card p-8 text-center">
+          <p class="font-mono text-xs uppercase tracking-wider text-muted-foreground">Selected Builds · 0 Entries</p>
+          <h3 class="mt-2 font-heading text-xl font-bold text-foreground">Ready for Student Hardware Dossiers</h3>
+          <p class="mx-auto mt-1.5 max-w-lg text-sm text-muted-foreground">
+            Submit a student build with bench photos, technical specs, and tagged collaborators to showcase it in the Selected Builds gallery.
+          </p>
+          <div class="mt-5 flex flex-wrap justify-center gap-3">
+            <a href="lab.html#submit" class="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors hover:bg-lab">Submit a Project</a>
+            <a href="login.html" class="inline-flex h-9 items-center rounded-md border border-border bg-background px-4 text-xs font-medium text-foreground hover:bg-muted">Sign In</a>
+          </div>
+        </div>
+      `;
+      return;
+    }
     spreadsRoot.innerHTML = selectedProjects
       .map((project, index) => {
         const isFlipped = index % 2 === 1;
@@ -1435,8 +1459,39 @@
   }
 
   const peopleGrid = document.getElementById("people-roster-grid");
-  if (peopleGrid && Array.isArray(siteConfig.labPeople)) {
-    peopleGrid.innerHTML = siteConfig.labPeople
+  function renderPeopleRoster() {
+    if (!peopleGrid) return;
+    const directoryMembers =
+      window.IEDCAuth && typeof window.IEDCAuth.getRegisteredMembers === "function"
+        ? window.IEDCAuth.getRegisteredMembers()
+        : [];
+    const registeredFaculty = directoryMembers
+      .filter((m) => m && m.accountType === "faculty")
+      .map((m) => ({
+        name: m.name || "Faculty Mentor",
+        role: m.designation || m.role || "Faculty Advisor",
+        department: m.department || "IEDC Faculty",
+        focus: m.focus || "Student hardware review and lab safety oversight",
+      }));
+    const roster =
+      registeredFaculty.length > 0
+        ? registeredFaculty
+        : Array.isArray(siteConfig.labPeople)
+          ? siteConfig.labPeople
+          : [];
+    if (roster.length === 0) {
+      peopleGrid.innerHTML = `
+        <div class="col-span-full flex flex-col items-center justify-center gap-3 p-8 text-center">
+          <p class="font-mono text-xs uppercase tracking-wider text-lab">Faculty Advisors &amp; Mentors</p>
+          <p class="max-w-md text-sm text-muted-foreground">
+            Registered college faculty advisors and lab coordinators will appear here automatically once verified.
+          </p>
+          <a href="signup.html?role=faculty" class="inline-flex h-8 items-center rounded-md border border-border bg-background px-3.5 text-xs font-medium text-foreground transition-colors hover:border-lab/40 hover:text-lab">Faculty Registration</a>
+        </div>
+      `;
+      return;
+    }
+    peopleGrid.innerHTML = roster
       .map(
         (person, idx) => `
           <div class="flex flex-col justify-between gap-5 p-5 sm:border-b sm:border-border sm:odd:border-r lg:border-b-0 lg:odd:border-r-0">
@@ -1459,6 +1514,7 @@
       )
       .join("");
   }
+  renderPeopleRoster();
 
   // Scroll spy for homepage sections
   if (typeof IntersectionObserver !== "undefined") {
@@ -1487,17 +1543,32 @@
       (window.IEDCAuth.getSiteSettings &&
         window.IEDCAuth.getSiteSettings().featuredSlug) ||
       "";
+    let lastDirCount =
+      typeof window.IEDCAuth.getRegisteredMembers === "function"
+        ? window.IEDCAuth.getRegisteredMembers().length
+        : 0;
     window.IEDCAuth.subscribe(() => {
       const nextCount = window.IEDCAuth.getAllProjects().length;
       const nextFeatured =
         (window.IEDCAuth.getSiteSettings &&
           window.IEDCAuth.getSiteSettings().featuredSlug) ||
         "";
+      const nextDirCount =
+        typeof window.IEDCAuth.getRegisteredMembers === "function"
+          ? window.IEDCAuth.getRegisteredMembers().length
+          : 0;
       if (nextCount !== lastKnownCount || nextFeatured !== lastFeaturedSlug) {
         lastKnownCount = nextCount;
         lastFeaturedSlug = nextFeatured;
-        renderGallery();
+        renderHeroMetrics();
+        renderSpecimenDeck();
         renderFeaturedSpotlight();
+        renderSelectedSpreads();
+        renderGallery();
+      }
+      if (nextDirCount !== lastDirCount) {
+        lastDirCount = nextDirCount;
+        renderPeopleRoster();
       }
     });
   }

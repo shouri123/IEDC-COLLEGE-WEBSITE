@@ -15,7 +15,7 @@
       ctaLabel: "",
       href: "",
     },
-    featuredSlug: "mppt-solar-micro-inverter",
+    featuredSlug: "",
     hiddenBuiltinSlugs: [],
     projectOverrides: {},
     labBayStatuses: {},
@@ -34,109 +34,9 @@
     "Assistive Tech": "images/projects/emg-bionic-prosthetic-hand.jpg",
   };
 
-  const SEEDED_MEMBERS = [
-    {
-      id: "member-arjun",
-      name: "Arjun Menon",
-      email: "arjun.menon@college.edu",
-      password: "iedc2026",
-      department: "ECE",
-      batchYear: 2026,
-      role: "Embedded Systems Lead",
-      focus:
-        "STM32 motor control, KiCad 4-layer power routing, and ROS2 bridge firmware.",
-      clearanceLevel: "Senior Builder",
-      accountType: "student",
-      collegeIdNumber: "CED23EC014",
-      idVerificationStatus: "Verified",
-      githubUrl: "https://github.com/iedc-college",
-      joinedAt: "2024-08-19",
-    },
-    {
-      id: "member-sneha",
-      name: "Sneha Pillai",
-      email: "sneha.pillai@college.edu",
-      password: "iedc2026",
-      department: "EEE",
-      batchYear: 2026,
-      role: "Power Electronics & BMS",
-      focus:
-        "Synchronous MPPT converters, current-sense telemetry, and bench battery characterization.",
-      clearanceLevel: "Bench Verified",
-      accountType: "student",
-      collegeIdNumber: "CED23EE009",
-      idVerificationStatus: "Verified",
-      githubUrl: "https://github.com/iedc-college",
-      joinedAt: "2024-09-04",
-    },
-    {
-      id: "member-suresh",
-      name: "Dr. Suresh Babu",
-      email: "suresh.babu@college.edu",
-      password: "iedc2026",
-      department: "ECE",
-      batchYear: 2024,
-      role: "Faculty Advisor",
-      designation: "Faculty Advisor",
-      facultyIdNumber: "FAC-ECE-001",
-      accountType: "faculty",
-      facultyApproved: true,
-      emailVerified: true,
-      focus:
-        "Embedded control, robotics safety sign-offs, and student hardware grant mentoring.",
-      clearanceLevel: "Bench Verified",
-      idVerificationStatus: "Not Submitted",
-      githubUrl: "https://github.com/iedc-college",
-      joinedAt: "2024-08-01",
-    },
-    {
-      id: "member-dev-admin",
-      name: "Subradeep Roy Chowdhury",
-      email: "subradeeproychowdhury@gmail.com",
-      password: "iedcadmin2026",
-      department: "ECE",
-      batchYear: 2026,
-      role: "Developer Admin & Security Lead",
-      designation: "Lead Developer Admin",
-      accountType: "faculty",
-      facultyApproved: true,
-      developerAdmin: true,
-      emailVerified: true,
-      focus:
-        "Full website administration, Firebase security rules, faculty ID verification, and lab systems control.",
-      clearanceLevel: "Lab Coordinator",
-      idVerificationStatus: "Verified",
-      githubUrl: "https://github.com/Subhradeep333",
-      joinedAt: "2024-08-01",
-    },
-  ];
+  const SEEDED_MEMBERS = [];
 
-  const SEEDED_BOOKINGS = [
-    {
-      id: "bk-seed-1",
-      memberId: "member-arjun",
-      equipmentGroup: "Test & Measurement Bench",
-      toolName: "100 MHz 4-Ch Digital Oscilloscope",
-      date: "2026-04-16",
-      slot: "14:00 – 16:00",
-      projectNote:
-        "Capturing CAN-FD differential termination ringing on Kinetix motor bus.",
-      status: "Confirmed",
-      createdAt: "2026-04-10T09:30:00.000Z",
-    },
-    {
-      id: "bk-seed-2",
-      memberId: "member-sneha",
-      equipmentGroup: "PCB Prototyping & Assembly",
-      toolName: "Hot-Air SMD Rework Station",
-      date: "2026-04-18",
-      slot: "11:30 – 13:30",
-      projectNote:
-        "Reflowing BQ25792 buck-boost controller QFN on Rev-B solar board.",
-      status: "Confirmed",
-      createdAt: "2026-04-11T10:15:00.000Z",
-    },
-  ];
+  const SEEDED_BOOKINGS = [];
 
   const cloudConfigured = Boolean(
     window.IEDC_IS_FIREBASE_CONFIGURED && window.IEDC_FIREBASE_CONFIG
@@ -145,19 +45,9 @@
   function createDefaultState() {
     return {
       activeMemberId: null,
-      members: SEEDED_MEMBERS.slice(),
-      savedByMember: {
-        "member-arjun": ["autonomous-warehouse-rover", "stm32-cnc-pcb-mill"],
-        "member-sneha": [
-          "mppt-solar-micro-inverter",
-          "lorawan-air-quality-node",
-        ],
-      },
-      savedNotesByMember: {
-        "member-arjun": {
-          "stm32-cnc-pcb-mill": "Inspect GRBL step-gen timer setup for next semester mini-CNC.",
-        },
-      },
+      members: [],
+      savedByMember: {},
+      savedNotesByMember: {},
       guestSavedSlugs: [],
       guestSavedNotes: {},
       submittedBuilds: [],
@@ -166,22 +56,8 @@
       siteSettings: JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS)),
       facultyAllowlist: [],
       adminAllowlist: [],
-      bookings: SEEDED_BOOKINGS.slice(),
-      componentRequests: [
-        {
-          id: "req-seed-1",
-          memberId: "member-arjun",
-          componentId: "cmp-rplidar-a2",
-          componentName: "RPLIDAR A2M12 360° Laser Scanner",
-          assetType: "Reusable Asset",
-          quantity: 1,
-          projectTitle: "Kinetix AGV Navigation",
-          purpose: "Campus corridor SLAM mapping trials",
-          returnDate: "2026-04-28",
-          status: "Approved",
-          createdAt: "2026-04-10T11:00:00.000Z",
-        },
-      ],
+      bookings: [],
+      componentRequests: [],
     };
   }
 
@@ -191,12 +67,22 @@
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
+      const LEGACY_SEEDED_MEMBER_IDS = new Set([
+        "member-arjun",
+        "member-sneha",
+        "member-suresh",
+        "member-dev-admin",
+      ]);
+      const LEGACY_SEEDED_BOOKING_IDS = new Set(["bk-seed-1", "bk-seed-2"]);
+      const LEGACY_SEEDED_REQ_IDS = new Set(["req-seed-1"]);
+      const filteredMembers = Array.isArray(parsed.members)
+        ? parsed.members.filter((m) => m && !LEGACY_SEEDED_MEMBER_IDS.has(m.id))
+        : [];
+      const activeIdRaw = cloudConfigured ? null : parsed.activeMemberId ?? null;
       return {
-        activeMemberId: cloudConfigured ? null : parsed.activeMemberId ?? null,
-        members:
-          Array.isArray(parsed.members) && parsed.members.length > 0
-            ? parsed.members
-            : fallback.members,
+        activeMemberId:
+          activeIdRaw && !LEGACY_SEEDED_MEMBER_IDS.has(activeIdRaw) ? activeIdRaw : null,
+        members: filteredMembers,
         savedByMember: parsed.savedByMember || fallback.savedByMember,
         savedNotesByMember:
           parsed.savedNotesByMember && typeof parsed.savedNotesByMember === "object"
@@ -235,10 +121,10 @@
         bookings: cloudConfigured
           ? []
           : Array.isArray(parsed.bookings)
-            ? parsed.bookings
+            ? parsed.bookings.filter((b) => b && !LEGACY_SEEDED_BOOKING_IDS.has(b.id))
             : fallback.bookings,
         componentRequests: Array.isArray(parsed.componentRequests)
-          ? parsed.componentRequests
+          ? parsed.componentRequests.filter((r) => r && !LEGACY_SEEDED_REQ_IDS.has(r.id))
           : fallback.componentRequests,
       };
     } catch {
@@ -1095,16 +981,7 @@
   }
 
   function getDemoAccounts() {
-    return SEEDED_MEMBERS.map((m) => ({
-      id: m.id,
-      name: m.name,
-      email: m.email,
-      department: m.department,
-      batchYear: m.batchYear,
-      role: m.role,
-      accountType: m.accountType || "student",
-      clearanceLevel: m.clearanceLevel,
-    }));
+    return [];
   }
 
   function getSavedSlugs() {
@@ -1497,7 +1374,7 @@
       return {
         ok: false,
         error:
-          "No lab member account matches that email address. Create a new account or try a demo builder account below.",
+          "No lab member account matches that email address. Create a new account first.",
       };
     }
     if (expectedRole === "faculty" && match.accountType !== "faculty") {
@@ -1511,7 +1388,7 @@
       return {
         ok: false,
         error:
-          "Incorrect password for this lab account. Check your entry or use a demo builder sign-in.",
+          "Incorrect password for this lab account. Check your entry or request a password reset.",
       };
     }
     commit((prev) => Object.assign({}, prev, { activeMemberId: match.id }));
@@ -1608,29 +1485,11 @@
     }
   }
 
-  function signInDemo(email) {
-    if (cloudConfigured) {
-      return {
-        ok: false,
-        error:
-          "Demo passes are disabled when Cloud Firestore is connected. Sign in with your account or Google.",
-      };
-    }
-    const normalized = String(email || "").trim().toLowerCase();
-    const match =
-      state.members.find((m) => m.email.toLowerCase() === normalized) ||
-      SEEDED_MEMBERS.find((m) => m.email.toLowerCase() === normalized);
-    if (!match) {
-      return { ok: false, error: "Demo account not found." };
-    }
-    commit((prev) => {
-      const exists = prev.members.some((m) => m.id === match.id);
-      return Object.assign({}, prev, {
-        members: exists ? prev.members : [...prev.members, match],
-        activeMemberId: match.id,
-      });
-    });
-    return { ok: true, member: match };
+  function signInDemo() {
+    return {
+      ok: false,
+      error: "Demo passes are disabled. Please sign in with a registered account.",
+    };
   }
 
   function createLocalMemberRecord(input, emailVerifiedFlag) {
@@ -2355,9 +2214,9 @@
             `${titleStr} — prototype view ${idx + 2}`,
         })),
     ].slice(0, 4);
-    const builder = getUser() || SEEDED_MEMBERS[0];
+    const builder = getUser() || {};
     const currentCount = getSubmittedBuilds().length;
-    const seqNum = String(7 + currentCount + 1).padStart(3, "0");
+    const seqNum = String(currentCount + 1).padStart(3, "0");
     const trackingId = `IEDC-${Number(input.year) || 2026}-PRJ-${seqNum}`;
 
     const leadUid =

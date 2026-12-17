@@ -888,7 +888,7 @@
     } else {
       bookingStatusEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="text-muted-foreground">${isCloud ? "Sign in to sync bench reservations to Cloud Firestore." : "Sign in or submit right away in local demo mode."}</p>
+          <p class="text-muted-foreground">${isCloud ? "Sign in to sync bench reservations to Cloud Firestore." : "Sign in to manage and persist your bench reservations."}</p>
           <a href="login.html" class="inline-flex h-7 items-center rounded-sm border border-border bg-background px-2.5 text-xs font-medium hover:bg-muted">Sign In</a>
         </div>
       `;
@@ -1171,7 +1171,7 @@
     teamLeader: (user && user.name) || "",
     department: (user && user.department) || "ECE",
     semester: "S6 · IEDC",
-    mentor: "Dr. Suresh Babu",
+    mentor: "",
     primaryPlatform: "",
     sensors: "",
     softwareStack: "",
@@ -1373,7 +1373,7 @@
           </div>
           <div class="space-y-1.5">
             <label for="wiz-mentor" class="block text-xs font-medium">Faculty Mentor</label>
-            <input id="wiz-mentor" name="mentor" value="${escapeHtml(wizardDraft.mentor)}" placeholder="e.g. Dr. Suresh Babu" class="${inputCls}" />
+            <input id="wiz-mentor" name="mentor" value="${escapeHtml(wizardDraft.mentor)}" placeholder="Faculty advisor name" class="${inputCls}" />
           </div>
         </div>
         <div id="wiz-team-mount"></div>
