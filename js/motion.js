@@ -344,10 +344,12 @@
     const vh = window.innerHeight || 900;
     const headings = Array.from(
       document.querySelectorAll(
-        "#selected > div:first-child h2, #works > div:first-child h2, #capabilities > div:first-child h2, #people > div:first-child h2, #contact h2, main section h1, #equipment h2, #inventory h2, #safety h2, #book h2, #submit h2, #project-detail-root h1, #project-detail-root section h2"
+        "#selected > div:first-child h2, #works > div:first-child h2, #capabilities > div:first-child h2, #people > div:first-child h2, #contact h2, main section h1, #equipment h2, #inventory h2, #safety h2, #book h2, #submit h2, #anatomy h2, #dna h2, #story h2, #project-detail-root h1, #project-detail-root section h2"
       )
     ).filter((el) => {
       if (
+        el.id === "dev-hero-title" ||
+        el.id === "dev-signature-heading" ||
         el.closest(".hero-studio-grid, #profile-root, #auth-root") ||
         el.dataset.headingAnimated === "1"
       ) {
@@ -689,6 +691,8 @@
   window.IEDCMotion = {
     isReducedMotion,
     initPage,
+    splitHeadingWords,
+    revealElements,
     bindTactile,
     animateSwap,
     animateDialogOpen,

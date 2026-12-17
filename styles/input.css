@@ -529,9 +529,49 @@
 }
 
 /* Native dialog & mobile drawer animations */
+dialog.lab-dialog:modal {
+  overscroll-behavior: contain;
+}
+
 dialog.lab-dialog::backdrop {
   background: rgba(18, 20, 23, 0.55);
   backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.const-line {
+  stroke-dasharray: 520;
+  stroke-dashoffset: 0;
+  transition: opacity 220ms ease, stroke-width 220ms ease;
+}
+
+.const-node {
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+@keyframes pulseHalo {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pulseHalo 3.2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  }
+}
+
+.story-step.is-active {
+  border-color: color-mix(in oklab, var(--lab) 45%, var(--border));
 }
 
 .mobile-drawer {
@@ -1236,6 +1276,8 @@ dialog.lab-dialog::backdrop {
   .hero-cad-gear,
   .bp-draw-trace,
   .bp-pulse-node,
+  .pulse-ring,
+  .const-line,
   .hero-blueprint-parallax {
     animation: none !important;
     transition: none !important;
