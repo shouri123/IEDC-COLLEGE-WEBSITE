@@ -820,7 +820,7 @@
 
     root
       .querySelectorAll(
-        "#projects-grid article, #equipment-directory-grid article, #home-capabilities-grid > div, #lab-capabilities-grid > div, #safety-protocols-grid > div, #related-grid article"
+        "#projects-grid article, #equipment-directory-grid article, #products-catalog-grid article, #home-capabilities-grid > div, #lab-capabilities-grid > div, #safety-protocols-grid > div, #related-grid article, .profile-metric-card, .profile-interactive-card"
       )
       .forEach((el) => {
         bindHoverLift(el, -3.5);

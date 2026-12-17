@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f7f5" />
-    <title>Lab Member Profile &amp; Workbench | IEDC Hardware Lab</title>
+    <title>Student Workbench Dashboard | IEDC Hardware Lab</title>
     <meta
       name="description"
-      content="Manage bookmarked hardware builds, submit new student prototypes, reserve lab instruments, and edit your IEDC member profile."
+      content="Manage bookmarked hardware builds, submit new student prototypes, reserve lab instruments, track borrowed gear, and edit your IEDC member profile."
     />
     <link
       rel="icon"
@@ -25,9 +25,38 @@
 
     <header id="site-header"></header>
 
-    <main id="main-content" class="flex-1">
-      <div id="profile-root" class="mx-auto max-w-[1440px] px-5 py-10 sm:px-8 lg:px-12 lg:py-12"></div>
+    <main id="main-content" class="flex-1 bg-background">
+      <div
+        id="profile-root"
+        class="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 lg:px-12 lg:py-10"
+      ></div>
     </main>
+
+    <!-- Native Top-Layer College ID Preview Dialog -->
+    <dialog
+      id="profile-id-modal"
+      closedby="any"
+      aria-labelledby="profile-id-modal-title"
+      class="lab-dialog m-auto w-[min(34rem,94vw)] overflow-hidden rounded-xl border border-border bg-card p-0 text-foreground shadow-2xl"
+    >
+      <div class="flex items-center justify-between gap-4 border-b border-border bg-background px-5 py-3.5">
+        <div class="min-w-0">
+          <span class="block font-mono text-[0.6875rem] uppercase tracking-wider text-lab">Campus Clearance · Uploaded ID</span>
+          <h2 id="profile-id-modal-title" class="truncate font-heading text-sm font-semibold text-foreground">
+            College ID Card Preview
+          </h2>
+        </div>
+        <button
+          type="button"
+          id="profile-id-modal-close"
+          aria-label="Close College ID preview"
+          class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:text-foreground"
+        >
+          &times;
+        </button>
+      </div>
+      <div id="profile-id-modal-body" class="p-5"></div>
+    </dialog>
 
     <footer id="site-footer"></footer>
 
