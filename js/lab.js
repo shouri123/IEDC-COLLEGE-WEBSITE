@@ -84,11 +84,20 @@
     el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }
 
+  function closeModal(dialog) {
+    if (!dialog) return;
+    if (window.IEDCMotion && typeof window.IEDCMotion.closeDialog === "function") {
+      window.IEDCMotion.closeDialog(dialog);
+    } else {
+      dialog.close();
+    }
+  }
+
   function wireDialogClose(dialog) {
     if (!dialog || dialog.dataset.closeWired === "1") return;
     dialog.dataset.closeWired = "1";
     dialog.addEventListener("click", (e) => {
-      if (e.target === dialog) dialog.close();
+      if (e.target === dialog) closeModal(dialog);
     });
   }
 
@@ -216,12 +225,12 @@
     `;
 
     body.querySelectorAll("[data-close-modal]").forEach((btn) => {
-      btn.addEventListener("click", () => dialog.close());
+      btn.addEventListener("click", () => closeModal(dialog));
     });
     const reserveBtn = document.getElementById("modal-reserve-station-btn");
     if (reserveBtn) {
       reserveBtn.addEventListener("click", () => {
-        dialog.close();
+        closeModal(dialog);
         selectStationAndBook(bay.title);
       });
     }
@@ -368,12 +377,12 @@
     `;
 
     body.querySelectorAll("[data-close-modal]").forEach((b) => {
-      b.addEventListener("click", () => dialog.close());
+      b.addEventListener("click", () => closeModal(dialog));
     });
     const bookBtn = document.getElementById("eq-modal-book-btn");
     if (bookBtn) {
       bookBtn.addEventListener("click", () => {
-        dialog.close();
+        closeModal(dialog);
         selectStationAndBook(item.bayTitle, item.name);
       });
     }
@@ -564,6 +573,7 @@
     "Passive Components",
   ];
   const invFilter = { category: "All", query: "" };
+  let invMounted = false;
 
   function openComponentRequestModal(component) {
     const dialog = document.getElementById("component-request-dialog");
@@ -618,7 +628,7 @@
     `;
 
     body.querySelectorAll("[data-close-modal]").forEach((b) => {
-      b.addEventListener("click", () => dialog.close());
+      b.addEventListener("click", () => closeModal(dialog));
     });
 
     const form = document.getElementById("component-req-form");
@@ -636,7 +646,7 @@
           purpose: fd.get("purpose"),
           returnDate: fd.get("returnDate") || "",
         });
-        dialog.close();
+        closeModal(dialog);
         renderComponentRequests();
       });
     }
@@ -798,6 +808,19 @@
         if (comp) openComponentRequestModal(comp);
       });
     });
+
+    if (invMounted && window.IEDCMotion) {
+      window.IEDCMotion.animateSwap(invMountEl, {
+        staggerChildren: true,
+        childSelector: ".divide-y > div",
+        y: 8,
+        duration: 0.26,
+        stagger: 0.025,
+      });
+      window.IEDCMotion.bindTactile(invMountEl);
+      window.IEDCMotion.refreshScroll();
+    }
+    invMounted = true;
   }
 
   if (invSearchEl) {

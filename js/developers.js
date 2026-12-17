@@ -685,11 +685,18 @@
     if (storyLabel && nextLbl) storyLabel.textContent = nextLbl;
     if (storyImg && nextImg && storyImg.getAttribute("src") !== nextImg) {
       storyImg.setAttribute("src", nextImg);
-      if (window.Motion && !window.IEDCMotion?.isReducedMotion()) {
-        window.Motion.animate(
+      if (window.gsap && !window.IEDCMotion?.isReducedMotion()) {
+        window.gsap.fromTo(
           storyImg,
-          { opacity: [0.35, 1], scale: [1.025, 1] },
-          { duration: 0.36, ease: [0.22, 1, 0.36, 1] }
+          { opacity: 0.35, scale: 1.03 },
+          {
+            opacity: 1,
+            scale: 1,
+            duration: 0.38,
+            ease: "power3.out",
+            overwrite: "auto",
+            clearProps: "transform,opacity",
+          }
         );
       }
     }
@@ -773,6 +780,33 @@
         },
         "-=0.65"
       );
+    }
+
+    // Subtle Constellation SVG Pointer Depth via gsap.quickTo
+    const constSvg = document.getElementById("hero-constellation");
+    if (
+      constFrame &&
+      constSvg &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    ) {
+      const svgX = gsap.quickTo(constSvg, "x", { duration: 0.45, ease: "power3.out" });
+      const svgY = gsap.quickTo(constSvg, "y", { duration: 0.45, ease: "power3.out" });
+      const mapSvg = gsap.utils.mapRange(-0.5, 0.5, -5, 5);
+      constFrame.addEventListener(
+        "pointermove",
+        (e) => {
+          const r = constFrame.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          svgX(mapSvg(gsap.utils.clamp(-0.5, 0.5, (e.clientX - r.left) / r.width - 0.5)));
+          svgY(mapSvg(gsap.utils.clamp(-0.5, 0.5, (e.clientY - r.top) / r.height - 0.5)));
+        },
+        { passive: true }
+      );
+      constFrame.addEventListener("pointerleave", () => {
+        svgX(0);
+        svgY(0);
+      });
     }
 
     // Blueprint Backdrop Parallax Scrub

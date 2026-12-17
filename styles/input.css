@@ -346,12 +346,10 @@
 }
 
 .hero-blueprint-parallax {
-  transform: translate3d(
-    calc(var(--bp-x, 0) * 6px),
-    calc(var(--bp-y, 0) * 6px),
-    0
-  );
-  transition: transform 220ms ease-out;
+  will-change: transform;
+}
+
+.hero-blueprint-stage {
   will-change: transform;
 }
 
@@ -705,6 +703,48 @@ dialog.lab-dialog[open]:where(:not([data-closing]))::backdrop {
     var(--card) 100%
   );
   box-shadow: 0 8px 22px -14px color-mix(in oklab, var(--lab) 22%, transparent);
+}
+
+.iedc-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  height: 2px;
+  background: linear-gradient(90deg, var(--lab) 0%, var(--copper) 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.studio-tilt-card {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .studio-tilt-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: var(--glare-opacity, 0);
+    background: radial-gradient(
+      380px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+      color-mix(in oklab, var(--lab-soft) 38%, transparent) 0%,
+      transparent 68%
+    );
+    transition: opacity 220ms ease;
+    z-index: 15;
+  }
+}
+
+.gsap-magnetic {
+  will-change: transform;
 }
 
 .mobile-drawer {

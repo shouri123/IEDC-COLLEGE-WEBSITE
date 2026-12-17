@@ -444,13 +444,32 @@
       }`;
     });
     if (mainImg && mainCaption) {
-      mainImg.style.opacity = "0.2";
-      setTimeout(() => {
+      const reduced = window.IEDCMotion?.isReducedMotion();
+      if (window.gsap && !reduced && mainImg.src) {
+        window.gsap.to(mainImg, {
+          opacity: 0.2,
+          scale: 0.99,
+          duration: 0.12,
+          ease: "power2.in",
+          overwrite: "auto",
+          onComplete() {
+            mainImg.src = item.src;
+            mainImg.alt = item.caption || project.title;
+            mainCaption.textContent = item.caption || "";
+            window.gsap.to(mainImg, {
+              opacity: 1,
+              scale: 1,
+              duration: 0.26,
+              ease: "power3.out",
+              clearProps: "transform,opacity",
+            });
+          },
+        });
+      } else {
         mainImg.src = item.src;
         mainImg.alt = item.caption || project.title;
         mainCaption.textContent = item.caption || "";
-        mainImg.style.opacity = "1";
-      }, 90);
+      }
     }
     if (lightboxImg) {
       lightboxImg.src = item.src;
@@ -461,16 +480,53 @@
       lightboxCounter.textContent = `${activeImageIdx + 1} / ${images.length}`;
   }
 
+  let lightboxPanX = null;
+  let lightboxPanY = null;
+  if (lightboxImg && lightboxStage && window.gsap) {
+    lightboxPanX = window.gsap.quickTo(lightboxImg, "x", { duration: 0.35, ease: "power3.out" });
+    lightboxPanY = window.gsap.quickTo(lightboxImg, "y", { duration: 0.35, ease: "power3.out" });
+    lightboxStage.addEventListener(
+      "pointermove",
+      (e) => {
+        if (!isZoomed || window.IEDCMotion?.isReducedMotion()) return;
+        const r = lightboxStage.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const nx = window.gsap.utils.clamp(-0.5, 0.5, (e.clientX - r.left) / r.width - 0.5);
+        const ny = window.gsap.utils.clamp(-0.5, 0.5, (e.clientY - r.top) / r.height - 0.5);
+        lightboxPanX(-nx * r.width * 0.42);
+        lightboxPanY(-ny * r.height * 0.42);
+      },
+      { passive: true }
+    );
+  }
+
   function applyZoom(zoom) {
     isZoomed = zoom;
     if (!lightboxImg || !lightboxStage || !lightboxZoomBtn) return;
-    lightboxImg.style.transform = isZoomed ? "scale(1.6)" : "scale(1)";
+    if (window.gsap && !window.IEDCMotion?.isReducedMotion()) {
+      window.gsap.to(lightboxImg, {
+        scale: isZoomed ? 1.65 : 1,
+        x: isZoomed ? undefined : 0,
+        y: isZoomed ? undefined : 0,
+        duration: 0.32,
+        ease: "power3.out",
+        overwrite: "auto",
+      });
+    } else {
+      lightboxImg.style.transform = isZoomed ? "scale(1.6)" : "scale(1)";
+    }
     lightboxStage.classList.toggle("cursor-zoom-out", isZoomed);
     lightboxStage.classList.toggle("cursor-zoom-in", !isZoomed);
     lightboxZoomBtn.setAttribute("aria-pressed", isZoomed ? "true" : "false");
     lightboxZoomBtn.innerHTML = isZoomed
       ? `${ICONS.zoomOut("size-3.5")}<span>2×</span>`
       : `${ICONS.zoomIn("size-3.5")}<span>1×</span>`;
+  }
+
+  function closeLightbox() {
+    if (!lightbox) return;
+    if (window.IEDCMotion?.closeDialog) window.IEDCMotion.closeDialog(lightbox);
+    else lightbox.close();
   }
 
   root.querySelectorAll("[data-gallery-idx]").forEach((btn) => {
@@ -486,7 +542,7 @@
       lightbox.showModal();
       if (window.IEDCMotion) window.IEDCMotion.animateDialogOpen(lightbox);
     });
-    if (lightboxClose) lightboxClose.addEventListener("click", () => lightbox.close());
+    if (lightboxClose) lightboxClose.addEventListener("click", closeLightbox);
     if (lightboxZoomBtn)
       lightboxZoomBtn.addEventListener("click", () => applyZoom(!isZoomed));
     if (lightboxStage)
@@ -502,7 +558,7 @@
         setGalleryIndex(activeImageIdx + 1);
       });
     lightbox.addEventListener("click", (e) => {
-      if (e.target === lightbox) lightbox.close();
+      if (e.target === lightbox) closeLightbox();
     });
     document.addEventListener("keydown", (e) => {
       if (!lightbox.open || images.length <= 1) return;
