@@ -20,7 +20,18 @@
   renderFooter();
 
   if (window.IEDCAuth) {
-    window.IEDCAuth.subscribe(() => renderHeader("works"));
+    window.IEDCAuth.subscribe(() => {
+      renderHeader("works");
+      if (missingSlug && !getProjectBySlug(missingSlug, HARDWARE_PROJECTS)) {
+        const foundLater = getProjectBySlug(
+          missingSlug,
+          window.IEDCAuth.getAllProjects()
+        );
+        if (foundLater) {
+          window.location.reload();
+        }
+      }
+    });
   }
 
   const allProjects = window.IEDCAuth
@@ -116,6 +127,13 @@
         <div class="flex flex-col items-start gap-2 lg:items-end">
           <div class="flex flex-wrap items-center gap-2">
             ${saveButtonHtml(project.slug, project.title, true)}
+            <a
+              href="lab.html?ref=${encodeURIComponent(project.slug)}#book"
+              class="inline-flex min-h-[34px] items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs transition-colors hover:border-lab/40 hover:text-lab"
+            >
+              ${ICONS.wrench("size-3.5")}
+              <span>Reserve Bench</span>
+            </a>
             <button
               type="button"
               id="copy-dossier-link"
@@ -266,7 +284,14 @@
                 (member) => `
                 <li class="flex items-start justify-between gap-3 border-b border-border pb-2.5 last:border-b-0 last:pb-0">
                   <div class="flex flex-col gap-0.5">
-                    <span class="text-sm font-medium text-foreground">${escapeHtml(member.name)}</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-sm font-medium text-foreground">${escapeHtml(member.name)}</span>
+                      ${
+                        member.uid
+                          ? `<span class="rounded-xs border border-lab/30 bg-lab-soft/45 px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">Tagged</span>`
+                          : ""
+                      }
+                    </div>
                     <span class="text-xs text-muted-foreground">${escapeHtml(member.role)}</span>
                     <span class="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">${escapeHtml(member.department)} · Batch ${escapeHtml(member.batchYear)}</span>
                   </div>

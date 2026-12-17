@@ -782,8 +782,22 @@
 
   // Live Build of the Month Spotlight (#build-of-the-month)
   const botmRoot = document.getElementById("build-of-the-month");
-  const featuredBuild = getProjectBySlug("mppt-solar-micro-inverter") || HARDWARE_PROJECTS[0];
-  if (botmRoot && featuredBuild) {
+  function renderFeaturedSpotlight() {
+    if (!botmRoot) return;
+    const pool = getAllGalleryProjects();
+    const settings =
+      window.IEDCAuth && typeof window.IEDCAuth.getSiteSettings === "function"
+        ? window.IEDCAuth.getSiteSettings()
+        : null;
+    const targetSlug = (settings && settings.featuredSlug) || "mppt-solar-micro-inverter";
+    const featuredBuild =
+      getProjectBySlug(targetSlug, pool) ||
+      getProjectBySlug("mppt-solar-micro-inverter", pool) ||
+      pool[0];
+    if (!featuredBuild) return;
+    const specTags = (featuredBuild.keySpecs || [])
+      .slice(0, 4)
+      .map((s) => `${s.label}: ${s.value}`);
     botmRoot.innerHTML = `
       <div class="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div class="grid items-stretch lg:grid-cols-12">
@@ -811,7 +825,7 @@
             </div>
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border/80 pt-4">
               <div class="flex flex-wrap items-center gap-1.5">
-                ${["STM32G474", "GaN FET 400W", "Modbus RTU", "96.4% Efficiency"].map((tag) => `<span class="rounded-xs border border-border bg-background px-2 py-0.5 font-mono text-[0.6875rem] text-foreground">${tag}</span>`).join("")}
+                ${(specTags.length ? specTags : [featuredBuild.primaryPlatform]).map((tag) => `<span class="rounded-xs border border-border bg-background px-2 py-0.5 font-mono text-[0.6875rem] text-foreground">${escapeHtml(tag)}</span>`).join("")}
               </div>
               <div class="flex items-center gap-3">
                 <span class="text-xs text-muted-foreground">${escapeHtml(featuredBuild.team.map((m) => m.name).join(" · "))}</span>
@@ -826,6 +840,7 @@
       </div>
     `;
   }
+  renderFeaturedSpotlight();
 
   // Selected Spreads (#selected)
   const spreadsRoot = document.getElementById("selected-spreads");
@@ -1465,4 +1480,25 @@
   }
 
   renderGallery();
+
+  if (window.IEDCAuth) {
+    let lastKnownCount = window.IEDCAuth.getAllProjects().length;
+    let lastFeaturedSlug =
+      (window.IEDCAuth.getSiteSettings &&
+        window.IEDCAuth.getSiteSettings().featuredSlug) ||
+      "";
+    window.IEDCAuth.subscribe(() => {
+      const nextCount = window.IEDCAuth.getAllProjects().length;
+      const nextFeatured =
+        (window.IEDCAuth.getSiteSettings &&
+          window.IEDCAuth.getSiteSettings().featuredSlug) ||
+        "";
+      if (nextCount !== lastKnownCount || nextFeatured !== lastFeaturedSlug) {
+        lastKnownCount = nextCount;
+        lastFeaturedSlug = nextFeatured;
+        renderGallery();
+        renderFeaturedSpotlight();
+      }
+    });
+  }
 })();

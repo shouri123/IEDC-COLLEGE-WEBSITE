@@ -206,6 +206,21 @@
         '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
         c
       ),
+    upload: (c) =>
+      svgIcon(
+        '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+        c
+      ),
+    image: (c) =>
+      svgIcon(
+        '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+        c
+      ),
+    users: (c) =>
+      svgIcon(
+        '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        c
+      ),
   };
 
   function statusBadgeHtml(status, overlay) {
@@ -234,7 +249,13 @@
 
   function saveButtonHtml(slug, title, showLabel) {
     const saved = window.IEDCAuth ? window.IEDCAuth.isSaved(slug) : false;
-    const label = saved ? "Saved" : "Save";
+    const label = showLabel
+      ? saved
+        ? "Saved for Future Build"
+        : "Save for Future Build"
+      : saved
+        ? "Saved"
+        : "Save";
     return `
       <button
         type="button"
@@ -242,7 +263,7 @@
         data-save-title="${escapeHtml(title)}"
         data-show-label="${showLabel ? "1" : "0"}"
         aria-pressed="${saved ? "true" : "false"}"
-        aria-label="${saved ? `Remove ${escapeHtml(title)} from saved builds` : `Save ${escapeHtml(title)} to workbench`}"
+        aria-label="${saved ? `Remove ${escapeHtml(title)} from future build list` : `Save ${escapeHtml(title)} for future build`}"
         class="js-save-build inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           showLabel ? "min-h-[34px] shadow-2xs " : ""
         }${
@@ -268,8 +289,8 @@
     btn.setAttribute(
       "aria-label",
       nowSaved
-        ? `Remove ${title} from saved builds`
-        : `Save ${title} to workbench`
+        ? `Remove ${title} from future build list`
+        : `Save ${title} for future build`
     );
     btn.className = `js-save-build inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
       showLabel ? "min-h-[34px] shadow-2xs " : ""
@@ -278,7 +299,13 @@
         ? "border-lab/40 bg-lab-soft/60 text-lab"
         : "border-border bg-card text-muted-foreground hover:border-lab/40 hover:text-lab"
     }`;
-    const label = nowSaved ? "Saved" : "Save";
+    const label = showLabel
+      ? nowSaved
+        ? "Saved for Future Build"
+        : "Save for Future Build"
+      : nowSaved
+        ? "Saved"
+        : "Save";
     btn.innerHTML = `${ICONS.bookmark("size-3.5 shrink-0", nowSaved)}${
       showLabel
         ? `<span>${label}</span>`
@@ -508,6 +535,13 @@
       label: "6-Digit OTP Verification",
       description: "Interactive 3+3 pill verification flow for student & faculty access",
       href: "verify-otp.html",
+      kind: "route",
+    },
+    {
+      id: "dest-admin",
+      label: "Developer Admin Control Panel",
+      description: "Website controls, faculty ID review queue, user roles & catalog administration",
+      href: "admin.html",
       kind: "route",
     },
   ];
@@ -806,7 +840,15 @@
     const { siteConfig } = window.IEDC;
     const auth = window.IEDCAuth;
     const user = auth ? auth.getUser() : null;
+    const isAdmin = Boolean(
+      user && auth && auth.isDeveloperAdmin && auth.isDeveloperAdmin(user)
+    );
     const savedSlugs = auth ? auth.getSavedSlugs() : [];
+    const siteSettings =
+      auth && typeof auth.getSiteSettings === "function"
+        ? auth.getSiteSettings()
+        : null;
+    const banner = siteSettings && siteSettings.banner ? siteSettings.banner : null;
     const currentPath = window.location.pathname;
     const isProfile = currentPath.endsWith("profile.html");
     const isMac = /Mac|iPhone|iPad|iPod/i.test(
@@ -854,6 +896,11 @@
 
     const authDesktopHtml = user
       ? `
+        ${
+          isAdmin
+            ? `<a href="admin.html" class="nav-text-btn ${currentPath.endsWith("admin.html") ? "is-active" : ""}">${ICONS.shieldCheck("size-3.5 shrink-0 text-copper")}<span>Admin</span></a>`
+            : ""
+        }
         <a
           href="profile.html"
           class="nav-text-btn ${isProfile ? "is-active" : "nav-text-btn-strong"}"
@@ -878,6 +925,11 @@
 
     const authMobileHtml = user
       ? `
+        ${
+          isAdmin
+            ? `<a href="admin.html" class="drawer-link flex min-h-11 items-center justify-between gap-2 rounded-md border border-copper/40 bg-copper-soft/50 px-3 py-2 text-sm font-medium text-copper"><span class="inline-flex items-center gap-2">${ICONS.shieldCheck("size-4 shrink-0")}<span>Developer Admin Panel</span></span>${ICONS.chevronRight("size-3.5")}</a>`
+            : ""
+        }
         <a href="profile.html" class="drawer-link flex min-h-11 items-center justify-between gap-2 rounded-md border border-lab/30 bg-lab-soft/50 px-3 py-2 text-sm font-medium text-lab">
           <span class="inline-flex min-w-0 items-center gap-2">
             ${ICONS.user("size-4 shrink-0")}
@@ -1156,6 +1208,34 @@
     }
 
     syncScrollHeader();
+
+    let bannerHost = document.getElementById("site-global-banner");
+    if (banner && banner.enabled && banner.message) {
+      if (!bannerHost) {
+        bannerHost = document.createElement("div");
+        bannerHost.id = "site-global-banner";
+        if (header.parentNode) {
+          header.parentNode.insertBefore(bannerHost, header.nextSibling);
+        }
+      }
+      const isWarn = banner.tone === "warning";
+      bannerHost.className = `border-b border-border px-4 py-2 text-center text-xs font-medium ${
+        isWarn ? "bg-copper-soft text-foreground" : "bg-lab-soft text-foreground"
+      }`;
+      bannerHost.innerHTML = `
+        <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-2">
+          <span class="font-mono text-[11px] font-semibold uppercase tracking-wider ${isWarn ? "text-copper" : "text-lab"}">${isWarn ? "Notice" : "Lab Update"}</span>
+          <span>${escapeHtml(banner.message)}</span>
+          ${
+            banner.ctaLabel && banner.href
+              ? `<a href="${escapeHtml(banner.href)}" class="inline-flex items-center gap-1 font-semibold ${isWarn ? "text-copper" : "text-lab"} underline underline-offset-4">${escapeHtml(banner.ctaLabel)}</a>`
+              : ""
+          }
+        </div>
+      `;
+    } else if (bannerHost) {
+      bannerHost.remove();
+    }
   }
 
   function setActiveNavKey(activeKey) {
@@ -1670,7 +1750,7 @@
       "";
     let dateVal = "2026-04-20";
     let slotVal = TIME_SLOTS[0];
-    let noteVal = "";
+    let noteVal = String(opts.initialNote || "").trim();
     let confirmed = null;
     let bookingError = "";
     let bookingAuthRequired = false;
@@ -1843,6 +1923,482 @@
     render();
   }
 
+  const PROJECT_IMAGE_PRESETS = [
+    { label: "Rover Bench", src: "images/projects/autonomous-warehouse-rover.jpg" },
+    { label: "LoRaWAN IoT Node", src: "images/projects/lorawan-air-quality-node.jpg" },
+    { label: "PCB CNC Mill", src: "images/projects/stm32-cnc-pcb-mill.jpg" },
+    { label: "Solar Inverter", src: "images/projects/mppt-solar-micro-inverter.jpg" },
+    { label: "FPGA Bench", src: "images/projects/artix7-fpga-dsp-analyzer.jpg" },
+    { label: "Bionic Prosthetic", src: "images/projects/emg-bionic-prosthetic-hand.jpg" },
+    { label: "Vision Sorting Arm", src: "images/projects/vision-sorting-arm.jpg" },
+  ];
+
+  function mountProjectImagesWidget(mountEl, mediaState, options) {
+    if (!mountEl || !mediaState) return;
+    const opts = options || {};
+    const uid = String(opts.prefix || "prj-img").replace(/[^a-zA-Z0-9_-]/g, "");
+    let uploadErr = "";
+    let busyMsg = "";
+
+    function isUploadedCover() {
+      return Boolean(mediaState.coverImage && mediaState.coverImage.startsWith("data:image/"));
+    }
+
+    function render() {
+      const currentCover =
+        mediaState.coverImage || PROJECT_IMAGE_PRESETS[0].src;
+      const gallery = Array.isArray(mediaState.galleryImages)
+        ? mediaState.galleryImages
+        : [];
+      const canAddMore = gallery.length < 3;
+
+      mountEl.innerHTML = `
+        <div class="space-y-3 rounded-lg border border-border bg-background p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="font-mono text-xs font-medium uppercase tracking-wider text-foreground">Project Photos &amp; Bench Evidence</p>
+              <p class="text-[0.6875rem] text-muted-foreground">Upload a primary cover photo and up to 3 additional bench/PCB gallery photos (JPG, PNG, WebP).</p>
+            </div>
+            <span class="font-mono text-[11px] text-lab">${isUploadedCover() ? "Custom Cover" : "Preset Cover"} · ${gallery.length}/3 Extra</span>
+          </div>
+
+          ${
+            uploadErr
+              ? `<p role="alert" class="flex items-center gap-1.5 rounded-sm border border-destructive/35 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive">${ICONS.alertCircle("size-3.5 shrink-0")}<span>${escapeHtml(uploadErr)}</span></p>`
+              : ""
+          }
+          ${
+            busyMsg
+              ? `<p class="font-mono text-xs text-lab">${escapeHtml(busyMsg)}</p>`
+              : ""
+          }
+
+          <div class="grid gap-3.5 sm:grid-cols-2 sm:items-start">
+            <div class="space-y-2">
+              <div class="overflow-hidden rounded-md border border-border bg-card">
+                <div class="aspect-16/10 w-full overflow-hidden bg-muted">
+                  <img src="${escapeHtml(currentCover)}" alt="Primary project cover preview" class="h-full w-full object-cover" />
+                </div>
+              </div>
+              <input
+                type="text"
+                data-cover-caption
+                value="${escapeHtml(mediaState.coverCaption || "")}"
+                placeholder="Cover caption (e.g. Rev-B assembled PCB on oscilloscope bench)"
+                class="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              />
+            </div>
+
+            <div class="space-y-2.5">
+              <label for="${uid}-cover-file" class="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-card px-3 py-4 text-center transition-colors hover:border-lab/50 hover:bg-muted/45">
+                ${ICONS.upload("size-4 text-lab")}
+                <span class="text-xs font-medium text-foreground">Upload Primary Project Photo</span>
+                <span class="font-mono text-[10px] text-muted-foreground">Auto-optimized for student showcase &amp; cloud sync</span>
+                <input id="${uid}-cover-file" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" />
+              </label>
+
+              <div class="flex items-center gap-2">
+                <select data-cover-preset aria-label="Fallback lab preset photo" class="h-9 min-w-0 flex-1 rounded-md border border-input bg-card px-2.5 text-xs text-foreground outline-none focus-visible:border-ring">
+                  ${PROJECT_IMAGE_PRESETS.map(
+                    (p) =>
+                      `<option value="${escapeHtml(p.src)}" ${p.src === currentCover ? "selected" : ""}>Preset: ${escapeHtml(p.label)}</option>`
+                  ).join("")}
+                  ${
+                    isUploadedCover()
+                      ? `<option value="" selected>Using uploaded photo</option>`
+                      : ""
+                  }
+                </select>
+                ${
+                  isUploadedCover()
+                    ? `<button type="button" data-clear-cover class="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-md border border-border bg-card px-2.5 text-xs text-muted-foreground hover:text-destructive">Reset</button>`
+                    : ""
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-border/80 pt-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-medium text-foreground">Additional Gallery Photos (${gallery.length}/3)</span>
+              ${
+                canAddMore
+                  ? `
+                <label for="${uid}-gallery-files" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-lab/40 hover:bg-muted">
+                  ${ICONS.image("size-3.5 text-lab")}
+                  <span>Add Gallery Photos</span>
+                  <input id="${uid}-gallery-files" type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" />
+                </label>
+              `
+                  : `<span class="font-mono text-[11px] text-muted-foreground">Maximum 3 extra photos reached</span>`
+              }
+            </div>
+
+            ${
+              gallery.length === 0
+                ? `<p class="text-[0.6875rem] text-muted-foreground">Optional: upload close-ups of schematics, PCB layout, enclosures, or field test graphs.</p>`
+                : `
+              <div class="grid gap-2.5 sm:grid-cols-3">
+                ${gallery
+                  .map(
+                    (g, idx) => `
+                  <div class="flex flex-col gap-1.5 rounded-md border border-border bg-card p-2">
+                    <div class="relative aspect-16/10 overflow-hidden rounded-sm bg-muted">
+                      <img src="${escapeHtml(g.src)}" alt="Gallery photo ${idx + 1}" class="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        data-rm-gallery="${idx}"
+                        aria-label="Remove gallery photo ${idx + 1}"
+                        class="absolute top-1 right-1 inline-flex size-6 cursor-pointer items-center justify-center rounded-sm bg-card/95 text-foreground shadow-2xs hover:bg-muted hover:text-destructive"
+                      >
+                        ${ICONS.trash2("size-3")}
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      data-gallery-caption="${idx}"
+                      value="${escapeHtml(g.caption || "")}"
+                      placeholder="Photo caption…"
+                      class="h-8 w-full rounded-sm border border-input bg-background px-2 text-[11px] text-foreground outline-none focus-visible:border-ring"
+                    />
+                  </div>
+                `
+                  )
+                  .join("")}
+              </div>
+            `
+            }
+          </div>
+        </div>
+      `;
+
+      const coverCaptionInput = mountEl.querySelector("[data-cover-caption]");
+      if (coverCaptionInput) {
+        coverCaptionInput.addEventListener("input", (ev) => {
+          mediaState.coverCaption = ev.target.value;
+          if (typeof opts.onChange === "function") opts.onChange();
+        });
+      }
+
+      const coverFileEl = document.getElementById(`${uid}-cover-file`);
+      if (coverFileEl) {
+        coverFileEl.addEventListener("change", async (ev) => {
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          uploadErr = "";
+          busyMsg = "Optimizing cover photo…";
+          render();
+          const compressFn =
+            window.IEDCAuth && window.IEDCAuth.compressProjectImage;
+          if (typeof compressFn !== "function") {
+            busyMsg = "";
+            uploadErr = "Image optimizer unavailable.";
+            render();
+            return;
+          }
+          const res = await compressFn(file, "cover");
+          busyMsg = "";
+          if (!res.ok) {
+            uploadErr = res.error || "Unable to read cover photo.";
+          } else {
+            mediaState.coverImage = res.dataUrl;
+            if (!mediaState.coverCaption) {
+              mediaState.coverCaption = file.name.replace(/\.[^.]+$/, "");
+            }
+            if (typeof opts.onChange === "function") opts.onChange();
+          }
+          render();
+        });
+      }
+
+      const presetSel = mountEl.querySelector("[data-cover-preset]");
+      if (presetSel) {
+        presetSel.addEventListener("change", (ev) => {
+          if (ev.target.value) {
+            uploadErr = "";
+            mediaState.coverImage = ev.target.value;
+            if (typeof opts.onChange === "function") opts.onChange();
+            render();
+          }
+        });
+      }
+
+      const clearCoverBtn = mountEl.querySelector("[data-clear-cover]");
+      if (clearCoverBtn) {
+        clearCoverBtn.addEventListener("click", () => {
+          uploadErr = "";
+          mediaState.coverImage = PROJECT_IMAGE_PRESETS[0].src;
+          if (typeof opts.onChange === "function") opts.onChange();
+          render();
+        });
+      }
+
+      const galleryInput = document.getElementById(`${uid}-gallery-files`);
+      if (galleryInput) {
+        galleryInput.addEventListener("change", async (ev) => {
+          const files = Array.from(ev.target.files || []);
+          if (files.length === 0) return;
+          const remaining = 3 - (mediaState.galleryImages || []).length;
+          const toProcess = files.slice(0, Math.max(0, remaining));
+          if (toProcess.length === 0) return;
+          const compressFn =
+            window.IEDCAuth && window.IEDCAuth.compressProjectImage;
+          if (typeof compressFn !== "function") return;
+          uploadErr = "";
+          busyMsg = `Optimizing ${toProcess.length} gallery photo${toProcess.length > 1 ? "s" : ""}…`;
+          render();
+          const nextGallery = (mediaState.galleryImages || []).slice();
+          for (const f of toProcess) {
+            const res = await compressFn(f, "gallery");
+            if (!res.ok) {
+              uploadErr = res.error || `Skipped ${f.name}.`;
+            } else {
+              nextGallery.push({
+                src: res.dataUrl,
+                caption: f.name.replace(/\.[^.]+$/, ""),
+              });
+            }
+          }
+          busyMsg = "";
+          mediaState.galleryImages = nextGallery.slice(0, 3);
+          if (typeof opts.onChange === "function") opts.onChange();
+          render();
+        });
+      }
+
+      mountEl.querySelectorAll("[data-rm-gallery]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.getAttribute("data-rm-gallery"));
+          mediaState.galleryImages = (mediaState.galleryImages || []).filter(
+            (_, i) => i !== idx
+          );
+          if (typeof opts.onChange === "function") opts.onChange();
+          render();
+        });
+      });
+
+      mountEl.querySelectorAll("[data-gallery-caption]").forEach((inp) => {
+        inp.addEventListener("input", (ev) => {
+          const idx = Number(inp.getAttribute("data-gallery-caption"));
+          if (mediaState.galleryImages && mediaState.galleryImages[idx]) {
+            mediaState.galleryImages[idx].caption = ev.target.value;
+            if (typeof opts.onChange === "function") opts.onChange();
+          }
+        });
+      });
+    }
+
+    render();
+  }
+
+  function mountTeamTaggerWidget(mountEl, teamState, options) {
+    if (!mountEl || !teamState) return;
+    const opts = options || {};
+    const uidPrefix = String(opts.prefix || "prj-team").replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!Array.isArray(teamState.taggedMembers)) {
+      teamState.taggedMembers = [];
+    }
+    let queryText = "";
+
+    function getCurrentUid() {
+      const u = window.IEDCAuth && window.IEDCAuth.getUser ? window.IEDCAuth.getUser() : null;
+      return u ? String(u.uid || u.id || "") : "";
+    }
+
+    function getSelectableMembers() {
+      const auth = window.IEDCAuth;
+      const all = auth && typeof auth.getRegisteredMembers === "function"
+        ? auth.getRegisteredMembers()
+        : [];
+      const selfUid = getCurrentUid();
+      const alreadyUids = new Set(
+        teamState.taggedMembers.map((m) => String(m.uid || "")).filter(Boolean)
+      );
+      const q = queryText.trim().toLowerCase();
+      return all.filter((m) => {
+        if (!m || !m.uid || m.uid === selfUid || alreadyUids.has(m.uid)) return false;
+        if (!q) return true;
+        return (
+          String(m.name || "").toLowerCase().includes(q) ||
+          String(m.department || "").toLowerCase().includes(q) ||
+          String(m.role || "").toLowerCase().includes(q) ||
+          String(m.batchYear || "").includes(q)
+        );
+      });
+    }
+
+    mountEl.innerHTML = `
+      <div class="space-y-3 rounded-lg border border-border bg-background p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            ${ICONS.users("size-4 text-lab shrink-0")}
+            <div>
+              <p class="font-mono text-xs font-medium uppercase tracking-wider text-foreground">Tag Registered Team Members</p>
+              <p class="text-[0.6875rem] text-muted-foreground">Search classmates or faculty mentors registered on the website and assign their build role.</p>
+            </div>
+          </div>
+          <span id="${uidPrefix}-count" class="font-mono text-[11px] text-lab"></span>
+        </div>
+
+        <div id="${uidPrefix}-selected" class="space-y-2"></div>
+
+        <div class="space-y-1.5">
+          <input
+            id="${uidPrefix}-search"
+            type="search"
+            autocomplete="off"
+            placeholder="Search registered members by name, department (ECE, CSE), or batch…"
+            class="h-9 w-full rounded-md border border-input bg-card px-3 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+          <div id="${uidPrefix}-suggestions" class="divide-y divide-border overflow-y-auto rounded-md border border-border bg-card" style="max-height:11.5rem"></div>
+        </div>
+      </div>
+    `;
+
+    const countEl = document.getElementById(`${uidPrefix}-count`);
+    const selectedEl = document.getElementById(`${uidPrefix}-selected`);
+    const searchEl = document.getElementById(`${uidPrefix}-search`);
+    const suggestionsEl = document.getElementById(`${uidPrefix}-suggestions`);
+
+    function syncLists() {
+      const tagged = teamState.taggedMembers || [];
+      if (countEl) {
+        countEl.textContent = `${tagged.length}/9 Tagged`;
+      }
+
+      if (selectedEl) {
+        selectedEl.innerHTML =
+          tagged.length === 0
+            ? `<p class="text-[0.6875rem] text-muted-foreground">Only you (Project Lead) will be listed unless you tag registered co-builders below.</p>`
+            : tagged
+                .map(
+                  (m, idx) => `
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-lab/30 bg-lab-soft/35 px-2.5 py-2">
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-xs font-semibold text-foreground">${escapeHtml(m.name)}</p>
+                  <p class="font-mono text-[10px] text-muted-foreground">${escapeHtml(m.department)} · Batch ${escapeHtml(m.batchYear)}</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    data-tagged-role="${idx}"
+                    value="${escapeHtml(m.projectRole || m.role || "")}"
+                    placeholder="Role (e.g. Firmware / PCB)"
+                    class="h-8 rounded-sm border border-input bg-card px-2 text-[11px] text-foreground outline-none focus-visible:border-ring"
+                  />
+                  <button
+                    type="button"
+                    data-untag-idx="${idx}"
+                    aria-label="Remove ${escapeHtml(m.name)} from team"
+                    class="inline-flex size-7 cursor-pointer items-center justify-center rounded-sm border border-border bg-card text-muted-foreground hover:text-destructive"
+                  >
+                    ${ICONS.trash2("size-3")}
+                  </button>
+                </div>
+              </div>
+            `
+                )
+                .join("");
+
+        selectedEl.querySelectorAll("[data-tagged-role]").forEach((inp) => {
+          inp.addEventListener("input", () => {
+            const idx = Number(inp.getAttribute("data-tagged-role"));
+            if (teamState.taggedMembers[idx]) {
+              teamState.taggedMembers[idx].projectRole = inp.value;
+              if (typeof opts.onChange === "function") opts.onChange();
+            }
+          });
+        });
+
+        selectedEl.querySelectorAll("[data-untag-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-untag-idx"));
+            teamState.taggedMembers = teamState.taggedMembers.filter((_, i) => i !== idx);
+            if (typeof opts.onChange === "function") opts.onChange();
+            syncLists();
+          });
+        });
+      }
+
+      if (suggestionsEl) {
+        const matches = getSelectableMembers();
+        const atLimit = tagged.length >= 9;
+        if (matches.length === 0) {
+          const allCount =
+            window.IEDCAuth && window.IEDCAuth.getRegisteredMembers
+              ? window.IEDCAuth.getRegisteredMembers().length
+              : 0;
+          suggestionsEl.innerHTML = `<p class="px-3 py-2.5 text-[11px] text-muted-foreground">${
+            allCount <= 1
+              ? "Other registered website members appear here once they sign in with their account."
+              : "No matching registered members found."
+          }</p>`;
+        } else {
+          suggestionsEl.innerHTML = matches
+            .slice(0, 12)
+            .map(
+              (m) => `
+            <div class="flex items-center justify-between gap-2 px-3 py-2">
+              <div class="min-w-0">
+                <p class="truncate text-xs font-medium text-foreground">${escapeHtml(m.name)}</p>
+                <p class="font-mono text-[10px] text-muted-foreground">${escapeHtml(m.department)} · Batch ${escapeHtml(m.batchYear)} · ${escapeHtml(m.role)}</p>
+              </div>
+              <button
+                type="button"
+                data-tag-uid="${escapeHtml(m.uid)}"
+                ${atLimit ? "disabled" : ""}
+                class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-lab/35 bg-lab-soft/45 px-2 text-[11px] font-medium text-lab hover:bg-lab hover:text-white disabled:opacity-45"
+              >
+                ${ICONS.plusCircle("size-3")}
+                <span>Tag</span>
+              </button>
+            </div>
+          `
+            )
+            .join("");
+
+          suggestionsEl.querySelectorAll("[data-tag-uid]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const targetUid = btn.getAttribute("data-tag-uid") || "";
+              const found = matches.find((m) => m.uid === targetUid);
+              if (!found || teamState.taggedMembers.length >= 9) return;
+              teamState.taggedMembers.push({
+                uid: found.uid,
+                name: found.name,
+                role: found.role,
+                projectRole: found.role || "Co-Builder",
+                department: found.department,
+                batchYear: found.batchYear,
+                githubUrl: found.githubUrl || "",
+              });
+              if (typeof opts.onChange === "function") opts.onChange();
+              syncLists();
+            });
+          });
+        }
+      }
+    }
+
+    if (searchEl) {
+      searchEl.addEventListener("input", (ev) => {
+        queryText = ev.target.value || "";
+        syncLists();
+      });
+    }
+
+    syncLists();
+    if (window.IEDCAuth && typeof window.IEDCAuth.subscribe === "function") {
+      const unsub = window.IEDCAuth.subscribe(() => {
+        if (!mountEl.isConnected || !suggestionsEl || !suggestionsEl.isConnected) {
+          if (typeof unsub === "function") unsub();
+          return;
+        }
+        syncLists();
+      });
+    }
+    return { refresh: syncLists };
+  }
+
   function initBuildSubmissionForm(containerId, options) {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -1853,6 +2409,14 @@
 
     let createdBuild = null;
     let projectType = opts.initialType === "commercial" ? "commercial" : "normal";
+    const mediaState = {
+      coverImage: PROJECT_IMAGE_PRESETS[0].src,
+      coverCaption: "",
+      galleryImages: [],
+    };
+    const teamState = {
+      taggedMembers: [],
+    };
 
     function render() {
       const isCommercial = projectType === "commercial";
@@ -1982,6 +2546,21 @@
               </div>
             </div>
 
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="space-y-1.5">
+                <label for="${escapeHtml(containerId)}-sensors" class="block text-sm font-medium">Key Sensors / Actuators (Optional)</label>
+                <input id="${escapeHtml(containerId)}-sensors" name="sensors" placeholder="e.g. BME688, INA219, TMC2209" class="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+              </div>
+              <div class="space-y-1.5">
+                <label for="${escapeHtml(containerId)}-software" class="block text-sm font-medium">Firmware / CAD Stack (Optional)</label>
+                <input id="${escapeHtml(containerId)}-software" name="softwareStack" placeholder="e.g. FreeRTOS, KiCad 8, Fusion 360" class="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+              </div>
+            </div>
+
+            <div id="${escapeHtml(containerId)}-team-mount"></div>
+
+            <div id="${escapeHtml(containerId)}-images-mount"></div>
+
             ${
               isCommercial
                 ? `
@@ -2017,6 +2596,20 @@
           </form>
         </div>
       `;
+
+      const teamMountEl = document.getElementById(`${containerId}-team-mount`);
+      if (teamMountEl) {
+        mountTeamTaggerWidget(teamMountEl, teamState, {
+          prefix: `${containerId}-tm`,
+        });
+      }
+
+      const imagesMountEl = document.getElementById(`${containerId}-images-mount`);
+      if (imagesMountEl) {
+        mountProjectImagesWidget(imagesMountEl, mediaState, {
+          prefix: `${containerId}-img`,
+        });
+      }
 
       const typeSelect = document.getElementById(`${containerId}-type`);
       if (typeSelect) {
@@ -2076,14 +2669,24 @@
           primaryPlatform: data.get("primaryPlatform"),
           problemStatement: data.get("problemStatement"),
           architectureSummary: data.get("architectureSummary"),
+          sensors: data.get("sensors"),
+          softwareStack: data.get("softwareStack"),
           keySpecLabel: data.get("keySpecLabel"),
           keySpecValue: data.get("keySpecValue"),
           githubUrl: data.get("githubUrl"),
+          coverImage: mediaState.coverImage,
+          coverCaption: mediaState.coverCaption,
+          galleryImages: mediaState.galleryImages.slice(),
+          taggedMembers: teamState.taggedMembers.slice(),
           priceInr: data.get("priceInr"),
           stockCount: data.get("stockCount"),
           availability: data.get("availability"),
           sku: data.get("sku"),
         });
+        mediaState.coverImage = PROJECT_IMAGE_PRESETS[0].src;
+        mediaState.coverCaption = "";
+        mediaState.galleryImages = [];
+        teamState.taggedMembers = [];
         createdBuild = created;
         render();
         if (typeof opts.onSuccess === "function") opts.onSuccess(created);
@@ -2109,5 +2712,8 @@
     renderLabPipeline,
     initBenchBookingForm,
     initBuildSubmissionForm,
+    mountProjectImagesWidget,
+    mountTeamTaggerWidget,
+    PROJECT_IMAGE_PRESETS,
   });
 })();

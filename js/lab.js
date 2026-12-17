@@ -9,6 +9,9 @@
     renderBenchGrid,
     renderLabPipeline,
     initBenchBookingForm,
+    mountProjectImagesWidget,
+    mountTeamTaggerWidget,
+    getProjectBySlug,
   } = window.IEDC;
 
   renderHeader("lab");
@@ -104,7 +107,16 @@
   const elLoc = document.getElementById("lab-location");
   if (elLoc) elLoc.textContent = siteConfig.location;
 
-  const bays = Array.isArray(siteConfig.labBays) ? siteConfig.labBays : [];
+  const baseBays = Array.isArray(siteConfig.labBays) ? siteConfig.labBays : [];
+  function getEffectiveBays() {
+    const overrides =
+      window.IEDCAuth && typeof window.IEDCAuth.getSiteSettings === "function"
+        ? window.IEDCAuth.getSiteSettings().labBayStatuses || {}
+        : {};
+    return baseBays.map((b) =>
+      overrides[b.code] ? Object.assign({}, b, { status: overrides[b.code] }) : b
+    );
+  }
   const equipmentCatalog = Array.isArray(siteConfig.equipmentCatalog)
     ? siteConfig.equipmentCatalog
     : [];
@@ -114,6 +126,7 @@
 
   // 1. Live Hero Metrics & Station Console
   function syncHeroMetrics() {
+    const bays = getEffectiveBays();
     const openBays = bays.filter((b) => b.status === "Available").length;
     const baysEl = document.getElementById("lab-bays-count");
     if (baysEl) {
@@ -242,6 +255,7 @@
   function renderBayConsole() {
     const bayRosterEl = document.getElementById("lab-bay-roster");
     if (!bayRosterEl) return;
+    const bays = getEffectiveBays();
 
     const bayIcons = [
       ICONS.circuitBoard("size-4"),
@@ -838,6 +852,16 @@
 
   const params = new URLSearchParams(window.location.search);
   const requestedTool = params.get("tool") || undefined;
+  const requestedRefSlug = params.get("ref") || "";
+  const refProject = requestedRefSlug
+    ? getProjectBySlug(
+        requestedRefSlug,
+        window.IEDCAuth ? window.IEDCAuth.getAllProjects() : undefined
+      )
+    : null;
+  const initialBookingNote = refProject
+    ? `Future build reference: ${refProject.title} (${refProject.primaryPlatform})`
+    : "";
   const bookingStatusEl = document.getElementById("booking-auth-status");
 
   function renderBookingAuthBanner() {
@@ -1166,6 +1190,9 @@
     architectureSummary: "",
     lessonsLearned: "",
     coverImage: "images/projects/autonomous-warehouse-rover.jpg",
+    coverCaption: "",
+    galleryImages: [],
+    taggedMembers: [],
     agreedOriginal: false,
   };
 
@@ -1349,6 +1376,7 @@
             <input id="wiz-mentor" name="mentor" value="${escapeHtml(wizardDraft.mentor)}" placeholder="e.g. Dr. Suresh Babu" class="${inputCls}" />
           </div>
         </div>
+        <div id="wiz-team-mount"></div>
       `;
     } else if (currentStep === 2) {
       fieldsHtml = `
@@ -1431,12 +1459,6 @@
         </div>
       `;
     } else if (currentStep === 4) {
-      const coverPresets = [
-        { label: "Rover Bench", src: "images/projects/autonomous-warehouse-rover.jpg" },
-        { label: "PCB CNC Mill", src: "images/projects/stm32-cnc-pcb-mill.jpg" },
-        { label: "Solar Inverter", src: "images/projects/mppt-solar-micro-inverter.jpg" },
-        { label: "FPGA Bench", src: "images/projects/artix7-fpga-dsp-analyzer.jpg" },
-      ];
       fieldsHtml = `
         <div class="space-y-1.5">
           <label for="wiz-arch" class="block text-xs font-medium">Hardware Architecture &amp; Test Results <span class="text-copper">*</span></label>
@@ -1446,33 +1468,36 @@
           <label for="wiz-lessons" class="block text-xs font-medium">Key Lessons Learned</label>
           <input id="wiz-lessons" name="lessonsLearned" value="${escapeHtml(wizardDraft.lessonsLearned)}" placeholder="What changed between Rev-A and verified bench sign-off?" class="${inputCls}" />
         </div>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div class="space-y-1.5">
-            <label for="wiz-video" class="block text-xs font-medium">Demo Video URL (Optional)</label>
-            <input id="wiz-video" name="demoVideoUrl" type="url" value="${escapeHtml(wizardDraft.demoVideoUrl)}" placeholder="https://..." class="${inputCls} font-mono" />
-          </div>
-          <div class="space-y-1.5">
-            <label for="wiz-cover" class="block text-xs font-medium">Bench Photo Thumbnail</label>
-            <select id="wiz-cover" name="coverImage" class="${inputCls}">
-              ${coverPresets.map((p) => `<option value="${p.src}" ${p.src === wizardDraft.coverImage ? "selected" : ""}>${p.label}</option>`).join("")}
-            </select>
-          </div>
+        <div class="space-y-1.5">
+          <label for="wiz-video" class="block text-xs font-medium">Demo Video URL (Optional)</label>
+          <input id="wiz-video" name="demoVideoUrl" type="url" value="${escapeHtml(wizardDraft.demoVideoUrl)}" placeholder="https://..." class="${inputCls} font-mono" />
         </div>
+        <div id="wiz-images-mount"></div>
       `;
     } else {
+      const totalPhotos = 1 + (Array.isArray(wizardDraft.galleryImages) ? wizardDraft.galleryImages.length : 0);
       fieldsHtml = `
         <div class="rounded-lg border border-border bg-background p-4 text-xs space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
             <span class="font-heading text-sm font-bold text-foreground">${escapeHtml(wizardDraft.title || "Untitled Prototype")}</span>
             ${statusPillHtml(wizardDraft.status)}
           </div>
-          <p class="text-muted-foreground">${escapeHtml(wizardDraft.tagline)}</p>
-          <dl class="grid grid-cols-2 gap-2 pt-1 font-mono text-[0.6875rem]">
-            <div><dt class="text-muted-foreground">Classification</dt><dd class="${isCommercial ? "text-copper" : "text-foreground"}">${isCommercial ? "Commercial Product Listing" : "Normal / Academic Archive"}</dd></div>
-            <div><dt class="text-muted-foreground">Domain</dt><dd class="text-foreground">${escapeHtml(wizardDraft.domain)}</dd></div>
-            <div><dt class="text-muted-foreground">Platform</dt><dd class="text-foreground">${escapeHtml(wizardDraft.primaryPlatform)}</dd></div>
-            <div><dt class="text-muted-foreground">${isCommercial ? "Pricing &amp; Stock" : escapeHtml(wizardDraft.keySpecLabel)}</dt><dd class="text-lab">${isCommercial ? `₹${escapeHtml(wizardDraft.priceInr)} · ${escapeHtml(wizardDraft.stockCount)} units` : escapeHtml(wizardDraft.keySpecValue)}</dd></div>
-          </dl>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <div class="aspect-16/10 shrink-0 overflow-hidden rounded-md border border-border bg-muted" style="width:9rem">
+              <img src="${escapeHtml(wizardDraft.coverImage)}" alt="Selected project cover" class="h-full w-full object-cover" />
+            </div>
+            <div class="min-w-0 flex-1 space-y-2">
+              <p class="text-muted-foreground">${escapeHtml(wizardDraft.tagline)}</p>
+              <dl class="grid grid-cols-2 gap-2 font-mono text-[0.6875rem]">
+                <div><dt class="text-muted-foreground">Classification</dt><dd class="${isCommercial ? "text-copper" : "text-foreground"}">${isCommercial ? "Commercial Product Listing" : "Normal / Academic Archive"}</dd></div>
+                <div><dt class="text-muted-foreground">Domain</dt><dd class="text-foreground">${escapeHtml(wizardDraft.domain)}</dd></div>
+                <div><dt class="text-muted-foreground">Platform</dt><dd class="text-foreground">${escapeHtml(wizardDraft.primaryPlatform)}</dd></div>
+                <div><dt class="text-muted-foreground">Team Builders</dt><dd class="text-foreground">${1 + (Array.isArray(wizardDraft.taggedMembers) ? wizardDraft.taggedMembers.length : 0)} member${(wizardDraft.taggedMembers && wizardDraft.taggedMembers.length) ? "s" : ""}</dd></div>
+                <div><dt class="text-muted-foreground">Project Photos</dt><dd class="text-lab">${totalPhotos} attached (${wizardDraft.coverImage.startsWith("data:image/") ? "Custom Upload" : "Preset"})</dd></div>
+                <div class="col-span-2"><dt class="text-muted-foreground">${isCommercial ? "Pricing &amp; Stock" : escapeHtml(wizardDraft.keySpecLabel)}</dt><dd class="text-lab">${isCommercial ? `₹${escapeHtml(wizardDraft.priceInr)} · ${escapeHtml(wizardDraft.stockCount)} units` : escapeHtml(wizardDraft.keySpecValue)}</dd></div>
+              </dl>
+            </div>
+          </div>
         </div>
         <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-background p-3 text-xs">
           <input id="wiz-agree" type="checkbox" ${wizardDraft.agreedOriginal ? "checked" : ""} class="mt-0.5 size-4 accent-lab" />
@@ -1624,6 +1649,18 @@
     `;
 
     const wizardForm = document.getElementById("lab-wizard-form");
+    const wizTeamMount = document.getElementById("wiz-team-mount");
+    if (wizTeamMount && mountTeamTaggerWidget) {
+      mountTeamTaggerWidget(wizTeamMount, wizardDraft, {
+        prefix: "wiz-tm",
+      });
+    }
+    const wizImagesMount = document.getElementById("wiz-images-mount");
+    if (wizImagesMount && mountProjectImagesWidget) {
+      mountProjectImagesWidget(wizImagesMount, wizardDraft, {
+        prefix: "wiz-img",
+      });
+    }
     const typeSelect = document.getElementById("wiz-project-type");
     const prevBtn = document.getElementById("wizard-prev-btn");
     const errEl = document.getElementById("wizard-err-banner");
@@ -1643,6 +1680,10 @@
         wizardDraft.title = "";
         wizardDraft.tagline = "";
         wizardDraft.problemStatement = "";
+        wizardDraft.coverImage = "images/projects/autonomous-warehouse-rover.jpg";
+        wizardDraft.coverCaption = "";
+        wizardDraft.galleryImages = [];
+        wizardDraft.taggedMembers = [];
         wizardDraft.agreedOriginal = false;
         renderToolkitTabs();
       });
@@ -1745,6 +1786,7 @@
   renderBookingAuthBanner();
   initBenchBookingForm("lab-booking-form-mount", {
     initialGroup: requestedTool,
+    initialNote: initialBookingNote,
     onSuccess() {
       renderBookingAuthBanner();
       syncHeroMetrics();
@@ -1761,6 +1803,7 @@
     window.IEDCAuth.subscribe(() => {
       renderHeader("lab");
       syncHeroMetrics();
+      renderBayConsole();
       renderBookingAuthBanner();
       renderActiveBookings();
       syncSlotMatrix();

@@ -3,6 +3,28 @@
   const EMAIL_LINK_STORAGE_KEY = "iedc_email_link_pending_v1";
   const FIREBASE_SDK_VERSION = "13.4.0";
 
+  const DEVELOPER_ADMIN_EMAILS = [
+    "subradeeproychowdhury@gmail.com",
+  ];
+
+  const DEFAULT_SITE_SETTINGS = {
+    banner: {
+      enabled: false,
+      tone: "info",
+      message: "",
+      ctaLabel: "",
+      href: "",
+    },
+    featuredSlug: "mppt-solar-micro-inverter",
+    hiddenBuiltinSlugs: [],
+    projectOverrides: {},
+    labBayStatuses: {},
+    submissionsOpen: true,
+    bookingsOpen: true,
+    updatedBy: "",
+    updatedAt: "",
+  };
+
   const DOMAIN_COVER_IMAGES = {
     Robotics: "images/projects/autonomous-warehouse-rover.jpg",
     IoT: "images/projects/lorawan-air-quality-node.jpg",
@@ -67,6 +89,26 @@
       githubUrl: "https://github.com/iedc-college",
       joinedAt: "2024-08-01",
     },
+    {
+      id: "member-dev-admin",
+      name: "Subradeep Roy Chowdhury",
+      email: "subradeeproychowdhury@gmail.com",
+      password: "iedcadmin2026",
+      department: "ECE",
+      batchYear: 2026,
+      role: "Developer Admin & Security Lead",
+      designation: "Lead Developer Admin",
+      accountType: "faculty",
+      facultyApproved: true,
+      developerAdmin: true,
+      emailVerified: true,
+      focus:
+        "Full website administration, Firebase security rules, faculty ID verification, and lab systems control.",
+      clearanceLevel: "Lab Coordinator",
+      idVerificationStatus: "Verified",
+      githubUrl: "https://github.com/Subhradeep333",
+      joinedAt: "2024-08-01",
+    },
   ];
 
   const SEEDED_BOOKINGS = [
@@ -111,10 +153,19 @@
           "lorawan-air-quality-node",
         ],
       },
+      savedNotesByMember: {
+        "member-arjun": {
+          "stm32-cnc-pcb-mill": "Inspect GRBL step-gen timer setup for next semester mini-CNC.",
+        },
+      },
       guestSavedSlugs: [],
+      guestSavedNotes: {},
       submittedBuilds: [],
       productOrders: [],
       productStockDelta: {},
+      siteSettings: JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS)),
+      facultyAllowlist: [],
+      adminAllowlist: [],
       bookings: SEEDED_BOOKINGS.slice(),
       componentRequests: [
         {
@@ -147,9 +198,17 @@
             ? parsed.members
             : fallback.members,
         savedByMember: parsed.savedByMember || fallback.savedByMember,
+        savedNotesByMember:
+          parsed.savedNotesByMember && typeof parsed.savedNotesByMember === "object"
+            ? parsed.savedNotesByMember
+            : fallback.savedNotesByMember,
         guestSavedSlugs: Array.isArray(parsed.guestSavedSlugs)
           ? parsed.guestSavedSlugs
           : [],
+        guestSavedNotes:
+          parsed.guestSavedNotes && typeof parsed.guestSavedNotes === "object"
+            ? parsed.guestSavedNotes
+            : {},
         submittedBuilds: Array.isArray(parsed.submittedBuilds)
           ? parsed.submittedBuilds
           : [],
@@ -160,6 +219,19 @@
           parsed.productStockDelta && typeof parsed.productStockDelta === "object"
             ? parsed.productStockDelta
             : {},
+        siteSettings:
+          parsed.siteSettings && typeof parsed.siteSettings === "object"
+            ? Object.assign(
+                JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS)),
+                parsed.siteSettings
+              )
+            : JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS)),
+        facultyAllowlist: Array.isArray(parsed.facultyAllowlist)
+          ? parsed.facultyAllowlist
+          : [],
+        adminAllowlist: Array.isArray(parsed.adminAllowlist)
+          ? parsed.adminAllowlist
+          : [],
         bookings: cloudConfigured
           ? []
           : Array.isArray(parsed.bookings)
@@ -182,9 +254,16 @@
   let fbServices = null;
   let cloudUser = null;
   let cloudSavedSlugs = [];
+  let cloudSavedNotes = {};
   let cloudBookings = [];
+  let cloudProjects = [];
+  let cloudDirectory = [];
+  let cloudSiteSettings = null;
   let unsubUserDoc = null;
   let unsubBookings = null;
+  let unsubProjects = null;
+  let unsubDirectory = null;
+  let unsubSiteSettings = null;
   let cloudInitError = "";
 
   function notify() {
@@ -238,6 +317,8 @@
         "This verification link has expired. Request a fresh email link.",
       "auth/configuration-not-found":
         "Firebase Authentication is not initialized yet. Open Firebase Console -> Authentication -> Get started and enable Email/Password.",
+      "auth/quota-exceeded":
+        "Daily Firebase quota for Email Verification Links is reached. Use the Password tab or wait 24 hours.",
       "permission-denied":
         "Permission denied by Firestore Security Rules. Verify you are signed in.",
     };
@@ -253,6 +334,31 @@
       unsubBookings();
       unsubBookings = null;
     }
+    if (unsubDirectory) {
+      unsubDirectory();
+      unsubDirectory = null;
+    }
+    cloudDirectory = [];
+  }
+
+  function syncMemberDirectoryDoc(fb, uid, profile) {
+    if (!fb || !fb.db || !fb.doc || !fb.setDoc || !uid || !profile) return;
+    const accountType = profile.accountType === "faculty" ? "faculty" : "student";
+    const dirPayload = {
+      uid: String(uid),
+      name: String(profile.name || "Student Builder").trim().slice(0, 100) || "Student Builder",
+      department: String(profile.department || "ECE").trim().slice(0, 60) || "ECE",
+      batchYear: clampInt(profile.batchYear, 2020, 2040, accountType === "faculty" ? 2024 : 2027),
+      role: String(profile.role || (accountType === "faculty" ? "Faculty Advisor" : "Student Builder")).trim().slice(0, 80) || "Student Builder",
+      accountType,
+      githubUrl: /^https?:\/\//i.test(String(profile.githubUrl || "").trim())
+        ? String(profile.githubUrl || "").trim().slice(0, 200)
+        : "",
+      updatedAt: new Date().toISOString(),
+    };
+    fb.setDoc(fb.doc(fb.db, "memberDirectory", uid), dirPayload).catch(() => {
+      // Non-fatal if rules are pending deployment
+    });
   }
 
   function getFacultyConfig() {
@@ -349,6 +455,13 @@
       savedSlugs: Array.from(
         new Set([...(ov.savedSlugs || []), ...guestSlugs])
       ).slice(0, 100),
+      savedNotes: Object.assign(
+        {},
+        ov.savedNotes && typeof ov.savedNotes === "object" ? ov.savedNotes : {},
+        state.guestSavedNotes && typeof state.guestSavedNotes === "object"
+          ? state.guestSavedNotes
+          : {}
+      ),
       joinedAt: new Date().toISOString().slice(0, 10),
       updatedAt: new Date().toISOString(),
     };
@@ -404,17 +517,28 @@
     );
   }
 
-  function compressIdCardImage(file) {
+  function compressImageFile(file, options) {
+    const opts = options || {};
+    const label = opts.label || "image";
+    const maxTargetLength = Number(opts.maxDataUrlLength) || 220000;
+    const attempts = Array.isArray(opts.attempts)
+      ? opts.attempts
+      : [
+          { maxDim: 760, quality: 0.76 },
+          { maxDim: 640, quality: 0.62 },
+          { maxDim: 520, quality: 0.48 },
+          { maxDim: 420, quality: 0.38 },
+        ];
     return new Promise((resolve) => {
       if (!file) {
-        resolve({ ok: false, error: "Select a college ID card image file." });
+        resolve({ ok: false, error: `Select a ${label} file.` });
         return;
       }
       const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
       if (file.type && !allowedTypes.includes(file.type)) {
         resolve({
           ok: false,
-          error: "Upload a JPG, PNG, or WebP photo of your college ID card.",
+          error: `Upload a JPG, PNG, or WebP photo for your ${label}.`,
         });
         return;
       }
@@ -431,12 +555,6 @@
 
       img.onload = () => {
         try {
-          const attempts = [
-            { maxDim: 760, quality: 0.76 },
-            { maxDim: 640, quality: 0.62 },
-            { maxDim: 520, quality: 0.48 },
-            { maxDim: 420, quality: 0.38 },
-          ];
           const canvas = document.createElement("canvas");
           const ctx = canvas.getContext("2d");
           if (!ctx) {
@@ -467,7 +585,7 @@
             const candidate = canvas.toDataURL("image/jpeg", step.quality);
             if (isValidIdDataUrl(candidate)) {
               chosenUrl = candidate;
-              if (candidate.length <= 220000) break;
+              if (candidate.length <= maxTargetLength) break;
             }
           }
 
@@ -477,7 +595,7 @@
             resolve({
               ok: false,
               error:
-                "Could not compress this ID card image small enough. Try cropping closer to the card.",
+                `Could not compress this ${label} small enough. Try a smaller image or tighter crop.`,
             });
             return;
           }
@@ -494,7 +612,7 @@
           URL.revokeObjectURL(objectUrl);
           resolve({
             ok: false,
-            error: "Failed to read and optimize your ID card image.",
+            error: `Failed to read and optimize your ${label}.`,
           });
         }
       };
@@ -511,6 +629,34 @@
     });
   }
 
+  function compressIdCardImage(file) {
+    return compressImageFile(file, {
+      label: "college ID card image",
+      maxDataUrlLength: 220000,
+    });
+  }
+
+  function compressProjectImage(file, variant) {
+    const isGallery = variant === "gallery";
+    return compressImageFile(file, {
+      label: isGallery ? "project gallery photo" : "project cover image",
+      maxDataUrlLength: isGallery ? 150000 : 195000,
+      attempts: isGallery
+        ? [
+            { maxDim: 960, quality: 0.78 },
+            { maxDim: 760, quality: 0.65 },
+            { maxDim: 600, quality: 0.52 },
+            { maxDim: 480, quality: 0.4 },
+          ]
+        : [
+            { maxDim: 1200, quality: 0.8 },
+            { maxDim: 960, quality: 0.68 },
+            { maxDim: 760, quality: 0.55 },
+            { maxDim: 580, quality: 0.42 },
+          ],
+    });
+  }
+
   async function ensureMemberProfileDoc(fb, firebaseUser, overrides) {
     const userRef = fb.doc(fb.db, "users", firebaseUser.uid);
     const snap = await fb.getDoc(userRef);
@@ -518,9 +664,12 @@
     if (!snap.exists()) {
       const payload = buildMemberDocPayload(firebaseUser, overrides);
       await fb.setDoc(userRef, payload);
-      if (state.guestSavedSlugs.length > 0) {
-        commit((prev) => Object.assign({}, prev, { guestSavedSlugs: [] }));
+      if (state.guestSavedSlugs.length > 0 || Object.keys(state.guestSavedNotes || {}).length > 0) {
+        commit((prev) =>
+          Object.assign({}, prev, { guestSavedSlugs: [], guestSavedNotes: {} })
+        );
       }
+      syncMemberDirectoryDoc(fb, firebaseUser.uid, payload);
       return Object.assign(
         {
           id: firebaseUser.uid,
@@ -532,17 +681,30 @@
 
     const data = snap.data();
     const guestSlugs = state.guestSavedSlugs || [];
-    if (guestSlugs.length > 0) {
+    const guestNotes = state.guestSavedNotes || {};
+    const hasGuestNotes = Object.keys(guestNotes).length > 0;
+    if (guestSlugs.length > 0 || hasGuestNotes) {
       const merged = Array.from(
         new Set([...(data.savedSlugs || []), ...guestSlugs])
       ).slice(0, 100);
+      const mergedNotes = Object.assign(
+        {},
+        data.savedNotes && typeof data.savedNotes === "object" ? data.savedNotes : {},
+        guestNotes
+      );
       await fb.updateDoc(userRef, {
         savedSlugs: merged,
+        savedNotes: mergedNotes,
         updatedAt: new Date().toISOString(),
       });
-      commit((prev) => Object.assign({}, prev, { guestSavedSlugs: [] }));
+      commit((prev) =>
+        Object.assign({}, prev, { guestSavedSlugs: [], guestSavedNotes: {} })
+      );
       data.savedSlugs = merged;
+      data.savedNotes = mergedNotes;
     }
+
+    syncMemberDirectoryDoc(fb, firebaseUser.uid, data);
 
     return Object.assign(
       {
@@ -574,6 +736,10 @@
           data
         );
         cloudSavedSlugs = Array.isArray(data.savedSlugs) ? data.savedSlugs : [];
+        cloudSavedNotes =
+          data.savedNotes && typeof data.savedNotes === "object"
+            ? data.savedNotes
+            : {};
         notify();
       },
       (err) => {
@@ -603,6 +769,27 @@
           err,
           "Unable to sync bench reservations."
         );
+      }
+    );
+
+    unsubDirectory = fb.onSnapshot(
+      fb.collection(fb.db, "memberDirectory"),
+      (snapshot) => {
+        const rows = [];
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          rows.push(
+            Object.assign({ uid: docSnap.id, id: docSnap.id }, d)
+          );
+        });
+        rows.sort((a, b) =>
+          String(a.name || "").localeCompare(String(b.name || ""))
+        );
+        cloudDirectory = rows;
+        notify();
+      },
+      () => {
+        // Ignore if directory rules not deployed yet
       }
     );
   }
@@ -679,6 +866,7 @@
             clearCloudListeners();
             cloudUser = null;
             cloudSavedSlugs = [];
+            cloudSavedNotes = {};
             cloudBookings = [];
             fbReady = true;
             readyResolve(true);
@@ -695,6 +883,10 @@
             cloudSavedSlugs = Array.isArray(profile.savedSlugs)
               ? profile.savedSlugs
               : [];
+            cloudSavedNotes =
+              profile.savedNotes && typeof profile.savedNotes === "object"
+                ? profile.savedNotes
+                : {};
             attachFirestoreSubscriptions(fbServices, firebaseUser);
           } catch (err) {
             cloudInitError = formatFirebaseError(
@@ -707,6 +899,48 @@
             notify();
           }
         });
+
+        try {
+          unsubProjects = fsMod.onSnapshot(
+            fsMod.collection(db, "projects"),
+            (snapshot) => {
+              const rows = [];
+              snapshot.forEach((docSnap) => {
+                rows.push(Object.assign({ slug: docSnap.id }, docSnap.data()));
+              });
+              rows.sort((a, b) =>
+                String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+              );
+              cloudProjects = rows;
+              notify();
+            },
+            () => {
+              // Keep local submitted builds if rules are not deployed yet
+            }
+          );
+        } catch {
+          // Ignore snapshot setup error
+        }
+
+        try {
+          unsubSiteSettings = fsMod.onSnapshot(
+            fsMod.doc(db, "siteSettings", "global"),
+            (docSnap) => {
+              cloudSiteSettings = docSnap.exists()
+                ? Object.assign(
+                    JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS)),
+                    docSnap.data()
+                  )
+                : null;
+              notify();
+            },
+            () => {
+              // Ignore if siteSettings rules are pending deploy
+            }
+          );
+        } catch {
+          // Ignore siteSettings listener error
+        }
       } catch (err) {
         cloudInitError = formatFirebaseError(
           err,
@@ -751,6 +985,115 @@
     return state.members.find((m) => m.id === state.activeMemberId) || null;
   }
 
+  function isDeveloperAdmin(userArg) {
+    const user = userArg || getUser();
+    if (!user) return false;
+    const email = String(user.email || "").trim().toLowerCase();
+    const isListedDev = Boolean(email && DEVELOPER_ADMIN_EMAILS.includes(email));
+    const hasFlag = Boolean(user.developerAdmin);
+    if (cloudConfigured) {
+      return Boolean(user.emailVerified && (isListedDev || hasFlag));
+    }
+    return isListedDev || hasFlag;
+  }
+
+  function getSiteSettings() {
+    const src =
+      cloudConfigured && cloudSiteSettings
+        ? cloudSiteSettings
+        : state.siteSettings || DEFAULT_SITE_SETTINGS;
+    return Object.assign(JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS)), src, {
+      banner: Object.assign(
+        {},
+        DEFAULT_SITE_SETTINGS.banner,
+        src && src.banner ? src.banner : {}
+      ),
+      hiddenBuiltinSlugs: Array.isArray(src && src.hiddenBuiltinSlugs)
+        ? src.hiddenBuiltinSlugs.slice()
+        : [],
+      projectOverrides:
+        src && src.projectOverrides && typeof src.projectOverrides === "object"
+          ? Object.assign({}, src.projectOverrides)
+          : {},
+      labBayStatuses:
+        src && src.labBayStatuses && typeof src.labBayStatuses === "object"
+          ? Object.assign({}, src.labBayStatuses)
+          : {},
+    });
+  }
+
+  async function updateSiteSettings(patch) {
+    const user = getUser();
+    if (!isDeveloperAdmin(user)) {
+      return {
+        ok: false,
+        error: "Developer Admin privileges with verified email are required.",
+      };
+    }
+    const prev = getSiteSettings();
+    const p = patch || {};
+    const next = {
+      banner: p.banner
+        ? {
+            enabled: Boolean(p.banner.enabled),
+            tone: p.banner.tone === "warning" ? "warning" : "info",
+            message: String(p.banner.message || "").trim().slice(0, 280),
+            ctaLabel: String(p.banner.ctaLabel || p.banner.linkLabel || "").trim().slice(0, 80),
+            href: String(p.banner.href || p.banner.linkHref || "").trim().slice(0, 300),
+          }
+        : prev.banner,
+      featuredSlug:
+        p.featuredSlug !== undefined
+          ? String(p.featuredSlug || "").trim().slice(0, 160)
+          : prev.featuredSlug,
+      hiddenBuiltinSlugs: Array.isArray(p.hiddenBuiltinSlugs)
+        ? p.hiddenBuiltinSlugs.map((s) => String(s).trim()).filter(Boolean).slice(0, 100)
+        : prev.hiddenBuiltinSlugs,
+      projectOverrides:
+        p.projectOverrides && typeof p.projectOverrides === "object"
+          ? p.projectOverrides
+          : prev.projectOverrides,
+      labBayStatuses:
+        p.labBayStatuses && typeof p.labBayStatuses === "object"
+          ? p.labBayStatuses
+          : prev.labBayStatuses,
+      submissionsOpen:
+        p.submissionsOpen !== undefined
+          ? Boolean(p.submissionsOpen)
+          : prev.submissionsOpen !== false,
+      bookingsOpen:
+        p.bookingsOpen !== undefined
+          ? Boolean(p.bookingsOpen)
+          : prev.bookingsOpen !== false,
+      updatedBy: String(user.email || user.uid || user.id || "").slice(0, 160),
+      updatedAt: new Date().toISOString(),
+    };
+
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) {
+        return { ok: false, error: "Firebase SDK not ready." };
+      }
+      try {
+        await fbServices.setDoc(
+          fbServices.doc(fbServices.db, "siteSettings", "global"),
+          next
+        );
+        cloudSiteSettings = next;
+        notify();
+        return { ok: true, settings: next };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to save site settings to Firestore."),
+        };
+      }
+    }
+
+    commit((s) => Object.assign({}, s, { siteSettings: next }));
+    return { ok: true, settings: next };
+  }
+
   function getDemoAccounts() {
     return SEEDED_MEMBERS.map((m) => ({
       id: m.id,
@@ -776,28 +1119,179 @@
     return state.guestSavedSlugs || [];
   }
 
-  function getSubmittedBuilds() {
-    return state.submittedBuilds || [];
+  function getRegisteredMembers() {
+    const normalizeEntry = (m) => {
+      if (!m) return null;
+      const uid = String(m.uid || m.id || "").trim();
+      if (!uid) return null;
+      return {
+        uid,
+        name: String(m.name || "Member").trim(),
+        department: String(m.department || "ECE").trim(),
+        batchYear: clampInt(m.batchYear, 2020, 2040, 2026),
+        role: String(m.role || "Student Builder").trim(),
+        accountType: m.accountType === "faculty" ? "faculty" : "student",
+        githubUrl: String(m.githubUrl || "").trim(),
+      };
+    };
+
+    if (cloudConfigured) {
+      const byUid = new Map();
+      cloudDirectory.forEach((m) => {
+        const norm = normalizeEntry(m);
+        if (norm) byUid.set(norm.uid, norm);
+      });
+      if (cloudUser) {
+        const selfNorm = normalizeEntry(cloudUser);
+        if (selfNorm) byUid.set(selfNorm.uid, selfNorm);
+      }
+      return Array.from(byUid.values()).sort((a, b) =>
+        a.name.localeCompare(b.name)
+      );
+    }
+
+    return (state.members || [])
+      .map(normalizeEntry)
+      .filter(Boolean)
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  function getAllProjects() {
+  function getTaggedProjectsForMember(uid) {
+    const cleanUid = String(uid || "").trim();
+    if (!cleanUid) return [];
+    return getSubmittedBuilds().filter((proj) => {
+      if (proj.authorUid === cleanUid) return false;
+      const inTagList =
+        Array.isArray(proj.taggedMemberUids) &&
+        proj.taggedMemberUids.includes(cleanUid);
+      const inTeam =
+        Array.isArray(proj.team) &&
+        proj.team.some((member) => member && member.uid === cleanUid);
+      return inTagList || inTeam;
+    });
+  }
+
+  function getSubmittedBuilds() {
+    const localList = Array.isArray(state.submittedBuilds)
+      ? state.submittedBuilds
+      : [];
+    if (!cloudConfigured || cloudProjects.length === 0) {
+      return localList;
+    }
+    const cloudSlugs = new Set(cloudProjects.map((p) => p.slug));
+    const localOnly = localList.filter((p) => !cloudSlugs.has(p.slug));
+    return [...cloudProjects, ...localOnly];
+  }
+
+  function getSavedNotes() {
+    if (cloudConfigured) {
+      if (cloudUser) return cloudSavedNotes || {};
+      return state.guestSavedNotes || {};
+    }
+    const user = getUser();
+    if (user) {
+      return (state.savedNotesByMember && state.savedNotesByMember[user.id]) || {};
+    }
+    return state.guestSavedNotes || {};
+  }
+
+  function getSavedNote(slug) {
+    const map = getSavedNotes();
+    return String(map[slug] || "");
+  }
+
+  function setSavedNote(slug, noteText) {
+    const cleanSlug = String(slug || "").trim();
+    if (!cleanSlug) return;
+    const cleanNote = String(noteText || "").trim().slice(0, 300);
+
+    if (cloudConfigured && cloudUser && fbServices) {
+      const nextNotes = Object.assign({}, cloudSavedNotes || {});
+      if (cleanNote) {
+        nextNotes[cleanSlug] = cleanNote;
+      } else {
+        delete nextNotes[cleanSlug];
+      }
+      cloudSavedNotes = nextNotes;
+      notify();
+
+      const userRef = fbServices.doc(fbServices.db, "users", cloudUser.uid);
+      fbServices
+        .updateDoc(userRef, {
+          savedNotes: nextNotes,
+          updatedAt: new Date().toISOString(),
+        })
+        .catch(() => {
+          // Keep optimistic note locally if Firestore write is rejected
+        });
+      return;
+    }
+
+    commit((prev) => {
+      if (!cloudConfigured && prev.activeMemberId) {
+        const allMap = Object.assign({}, prev.savedNotesByMember || {});
+        const mine = Object.assign({}, allMap[prev.activeMemberId] || {});
+        if (cleanNote) mine[cleanSlug] = cleanNote;
+        else delete mine[cleanSlug];
+        allMap[prev.activeMemberId] = mine;
+        return Object.assign({}, prev, { savedNotesByMember: allMap });
+      }
+      const nextGuest = Object.assign({}, prev.guestSavedNotes || {});
+      if (cleanNote) nextGuest[cleanSlug] = cleanNote;
+      else delete nextGuest[cleanSlug];
+      return Object.assign({}, prev, { guestSavedNotes: nextGuest });
+    });
+  }
+
+  function getAllProjects(options) {
+    const opts = options || {};
     const base = (window.IEDC && window.IEDC.HARDWARE_PROJECTS) || [];
     const delta = state.productStockDelta || {};
-    return [...getSubmittedBuilds(), ...base].map((proj) => {
-      if (proj.projectType !== "commercial" || !proj.product) return proj;
-      const used = Number(delta[proj.slug] || 0);
-      if (!used) return proj;
-      const nextStock = Math.max(0, Number(proj.product.stockCount || 0) - used);
-      return Object.assign({}, proj, {
-        product: Object.assign({}, proj.product, {
-          stockCount: nextStock,
-          availability:
-            nextStock === 0 && proj.product.availability === "In Stock"
-              ? "Made to Order"
-              : proj.product.availability,
-        }),
+    const settings = getSiteSettings();
+    const hiddenSet = new Set(settings.hiddenBuiltinSlugs || []);
+    const overrides = settings.projectOverrides || {};
+    const combined = [...getSubmittedBuilds(), ...base];
+
+    return combined
+      .filter((proj) => opts.includeHidden || !hiddenSet.has(proj.slug))
+      .map((proj) => {
+        const ov = overrides[proj.slug];
+        let nextProj = proj;
+        if (ov && typeof ov === "object") {
+          nextProj = Object.assign({}, proj, {
+            status: ov.status || proj.status,
+            projectType: ov.projectType || proj.projectType,
+            featured:
+              ov.featured !== undefined ? Boolean(ov.featured) : proj.featured,
+          });
+          if (ov.product && typeof ov.product === "object") {
+            nextProj.product = Object.assign({}, proj.product || {}, ov.product);
+          }
+        }
+        if (settings.featuredSlug) {
+          nextProj = Object.assign({}, nextProj, {
+            featured: nextProj.slug === settings.featuredSlug,
+          });
+        }
+        if (nextProj.projectType !== "commercial" || !nextProj.product) {
+          return nextProj;
+        }
+        const used = Number(delta[nextProj.slug] || 0);
+        if (!used) return nextProj;
+        const nextStock = Math.max(
+          0,
+          Number(nextProj.product.stockCount || 0) - used
+        );
+        return Object.assign({}, nextProj, {
+          product: Object.assign({}, nextProj.product, {
+            stockCount: nextStock,
+            availability:
+              nextStock === 0 && nextProj.product.availability === "In Stock"
+                ? "Made to Order"
+                : nextProj.product.availability,
+          }),
+        });
       });
-    });
   }
 
   function getProductOrders() {
@@ -835,22 +1329,29 @@
     const unitPrice = Number(target.product.priceInr) || 0;
     const orderId =
       "IEDC-ORD-" +
-      String(100 + (state.productOrders ? state.productOrders.length : 0) + 1);
+      String(100 + (state.productOrders ? state.productOrders.length : 0) + 1) +
+      "-" +
+      Date.now().toString(36).slice(-3).toUpperCase();
+    const organization =
+      String(input.organization || input.buyerDepartment || "").trim().slice(0, 160) ||
+      "Campus / External";
     const order = {
       id: orderId,
       slug: target.slug,
-      sku: target.product.sku,
-      productTitle: target.product.productTitle || target.title,
+      sku: String(target.product.sku || "").slice(0, 60),
+      productTitle: String(target.product.productTitle || target.title || "").slice(0, 160),
       domain: target.domain,
       quantity: qty,
       unitPriceInr: unitPrice,
       totalInr: unitPrice * qty,
-      buyerName,
-      buyerEmail,
-      buyerDepartment: String(input.buyerDepartment || "").trim() || "Campus / External",
-      notes: String(input.notes || "").trim().slice(0, 300),
-      memberId: (user && user.id) || "guest-buyer",
-      status: "Order Confirmed",
+      buyerName: buyerName.slice(0, 100),
+      buyerEmail: buyerEmail.slice(0, 160),
+      buyerDepartment: organization,
+      organization,
+      notes: String(input.notes || "").trim().slice(0, 500),
+      buyerUid: (user && (user.uid || user.id)) || "guest-buyer",
+      memberId: (user && (user.uid || user.id)) || "guest-buyer",
+      status: "Confirmed",
       createdAt: new Date().toISOString(),
     };
 
@@ -862,23 +1363,64 @@
         productStockDelta: nextDelta,
       });
     });
+
+    const authUid =
+      cloudConfigured &&
+      fbServices &&
+      fbServices.auth &&
+      fbServices.auth.currentUser &&
+      fbServices.auth.currentUser.uid;
+    if (authUid && fbServices.setDoc && fbServices.doc && fbServices.db) {
+      const fsOrder = {
+        id: order.id,
+        slug: order.slug,
+        productTitle: order.productTitle,
+        sku: order.sku,
+        quantity: order.quantity,
+        unitPriceInr: order.unitPriceInr,
+        totalInr: order.totalInr,
+        buyerName: order.buyerName,
+        buyerEmail: order.buyerEmail,
+        buyerUid: authUid,
+        organization: order.organization,
+        notes: order.notes,
+        status: "Confirmed",
+        createdAt: order.createdAt,
+      };
+      fbServices
+        .setDoc(fbServices.doc(fbServices.db, "productOrders", order.id), fsOrder)
+        .catch(() => {});
+    }
+
     return { ok: true, order };
   }
 
   function cancelProductOrder(orderId) {
     const existing = (state.productOrders || []).find((o) => o.id === orderId);
-    if (!existing) return;
-    commit((prev) => {
-      const nextDelta = Object.assign({}, prev.productStockDelta || {});
-      nextDelta[existing.slug] = Math.max(
-        0,
-        Number(nextDelta[existing.slug] || 0) - Number(existing.quantity || 0)
-      );
-      return Object.assign({}, prev, {
-        productOrders: (prev.productOrders || []).filter((o) => o.id !== orderId),
-        productStockDelta: nextDelta,
+    if (existing) {
+      commit((prev) => {
+        const nextDelta = Object.assign({}, prev.productStockDelta || {});
+        nextDelta[existing.slug] = Math.max(
+          0,
+          Number(nextDelta[existing.slug] || 0) - Number(existing.quantity || 0)
+        );
+        return Object.assign({}, prev, {
+          productOrders: (prev.productOrders || []).filter((o) => o.id !== orderId),
+          productStockDelta: nextDelta,
+        });
       });
-    });
+    }
+    if (
+      cloudConfigured &&
+      fbServices &&
+      fbServices.auth &&
+      fbServices.auth.currentUser &&
+      fbServices.deleteDoc
+    ) {
+      fbServices
+        .deleteDoc(fbServices.doc(fbServices.db, "productOrders", orderId))
+        .catch(() => {});
+    }
   }
 
   function getBookings() {
@@ -1640,6 +2182,7 @@
       try {
         const userRef = fbServices.doc(fbServices.db, "users", cloudUser.uid);
         await fbServices.updateDoc(userRef, nextFields);
+        syncMemberDirectoryDoc(fbServices, cloudUser.uid, cloudUser);
         return { ok: true };
       } catch (err) {
         return {
@@ -1787,43 +2330,104 @@
   function addSubmittedBuild(input) {
     const baseSlug = slugifyTitle(input.title);
     const uniqueSlug = baseSlug + "-" + Date.now().toString(36).slice(-4);
+    const titleStr = String(input.title || "").trim().slice(0, 140);
     const coverImage =
       (input.coverImage && String(input.coverImage).trim()) ||
       DOMAIN_COVER_IMAGES[input.domain] ||
       "images/projects/stm32-cnc-pcb-mill.jpg";
+    const extraGalleryInput = Array.isArray(input.galleryImages)
+      ? input.galleryImages
+      : [];
+    const normalizedGallery = [
+      {
+        src: coverImage,
+        caption:
+          (input.coverCaption && String(input.coverCaption).trim().slice(0, 200)) ||
+          `${titleStr} — primary bench prototype photograph`,
+      },
+      ...extraGalleryInput
+        .filter((g) => g && typeof g.src === "string" && g.src.trim())
+        .slice(0, 3)
+        .map((g, idx) => ({
+          src: String(g.src).trim(),
+          caption:
+            (g.caption && String(g.caption).trim().slice(0, 200)) ||
+            `${titleStr} — prototype view ${idx + 2}`,
+        })),
+    ].slice(0, 4);
     const builder = getUser() || SEEDED_MEMBERS[0];
-    const seqNum = String(7 + state.submittedBuilds.length + 1).padStart(3, "0");
+    const currentCount = getSubmittedBuilds().length;
+    const seqNum = String(7 + currentCount + 1).padStart(3, "0");
     const trackingId = `IEDC-${Number(input.year) || 2026}-PRJ-${seqNum}`;
+
+    const leadUid =
+      builder && (builder.uid || builder.id) ? String(builder.uid || builder.id).trim() : "";
+    const leadEntry = {
+      name: ((input.teamLeader && String(input.teamLeader).trim()) || builder.name || "Student Builder").slice(0, 100),
+      role: (builder.role || "Lead Builder").slice(0, 100),
+      department:
+        ((input.department && String(input.department).trim()) ||
+        builder.department ||
+        "ECE").slice(0, 80),
+      batchYear: clampInt(builder.batchYear, 2020, 2040, 2026),
+      githubUrl: /^https?:\/\//i.test(String((input.githubUrl && input.githubUrl.trim()) || builder.githubUrl || ""))
+        ? String((input.githubUrl && input.githubUrl.trim()) || builder.githubUrl).trim().slice(0, 200)
+        : "",
+    };
+    if (leadUid) {
+      leadEntry.uid = leadUid.slice(0, 128);
+    }
+
+    const rawTagged = Array.isArray(input.taggedMembers)
+      ? input.taggedMembers
+      : [];
+    const seenMemberKeys = new Set(
+      [leadUid, leadEntry.name.toLowerCase()].filter(Boolean)
+    );
+    const taggedEntries = [];
+    const taggedUids = [];
+    for (const tm of rawTagged) {
+      if (!tm || taggedEntries.length >= 9) continue;
+      const tmUid = String(tm.uid || "").trim().slice(0, 128);
+      const tmName = String(tm.name || "").trim().slice(0, 100);
+      if (!tmName) continue;
+      if (tmUid && seenMemberKeys.has(tmUid)) continue;
+      if (!tmUid && seenMemberKeys.has(tmName.toLowerCase())) continue;
+      if (tmUid) {
+        seenMemberKeys.add(tmUid);
+        if (!taggedUids.includes(tmUid)) taggedUids.push(tmUid);
+      }
+      seenMemberKeys.add(tmName.toLowerCase());
+      const entry = {
+        name: tmName,
+        role: String(tm.projectRole || tm.role || "Teammate").trim().slice(0, 100) || "Teammate",
+        department: String(tm.department || "ECE").trim().slice(0, 80) || "ECE",
+        batchYear: clampInt(tm.batchYear, 2020, 2040, 2026),
+        githubUrl: /^https?:\/\//i.test(String(tm.githubUrl || "").trim())
+          ? String(tm.githubUrl).trim().slice(0, 200)
+          : "",
+      };
+      if (tmUid) entry.uid = tmUid;
+      taggedEntries.push(entry);
+    }
 
     const customTeam =
       Array.isArray(input.teamMembers) && input.teamMembers.length > 0
-        ? input.teamMembers
-        : [
-            {
-              name: (input.teamLeader && String(input.teamLeader).trim()) || builder.name,
-              role: builder.role || "Lead Builder",
-              department:
-                (input.department && String(input.department).trim()) ||
-                builder.department,
-              batchYear: builder.batchYear,
-              githubUrl:
-                (input.githubUrl && input.githubUrl.trim()) || builder.githubUrl,
-            },
-          ];
+        ? input.teamMembers.slice(0, 10)
+        : [leadEntry, ...taggedEntries].slice(0, 10);
 
     const customLinks = {};
-    if (input.githubUrl && String(input.githubUrl).trim()) {
-      customLinks.github = String(input.githubUrl).trim();
-    }
-    if (input.schematicUrl && String(input.schematicUrl).trim()) {
-      customLinks.schematic = String(input.schematicUrl).trim();
-    }
-    if (input.cadUrl && String(input.cadUrl).trim()) {
-      customLinks.cad = String(input.cadUrl).trim();
-    }
-    if (input.demoVideoUrl && String(input.demoVideoUrl).trim()) {
-      customLinks.demoVideo = String(input.demoVideoUrl).trim();
-    }
+    [
+      ["github", input.githubUrl],
+      ["schematic", input.schematicUrl],
+      ["cad", input.cadUrl],
+      ["demoVideo", input.demoVideoUrl],
+    ].forEach(([key, rawVal]) => {
+      const cleaned = String(rawVal || "").trim().slice(0, 300);
+      if (/^https?:\/\//i.test(cleaned)) {
+        customLinks[key] = cleaned;
+      }
+    });
 
     const extraBom = [];
     if (input.sensors && String(input.sensors).trim()) {
@@ -1839,11 +2443,17 @@
     const isCommercial = input.projectType === "commercial";
     const productSku =
       (input.sku && String(input.sku).trim().toUpperCase()) ||
-      `IEDC-PRD-${String(104 + state.submittedBuilds.length).padStart(3, "0")}`;
-    const priceInr = Math.max(100, Number(input.priceInr) || 2500);
-    const stockCount = Math.max(0, Number(input.stockCount) || 5);
+      `IEDC-PRD-${String(104 + currentCount).padStart(3, "0")}`;
+    const priceInr = Math.round(Math.max(100, Number(input.priceInr) || 2500));
+    const hasExplicitStock =
+      input.stockCount !== undefined &&
+      input.stockCount !== null &&
+      String(input.stockCount).trim() !== "";
+    const stockCount = hasExplicitStock
+      ? clampInt(input.stockCount, 0, 100000, 5)
+      : 5;
     const availability =
-      String(input.availability || "").trim() ||
+      String(input.availability || "").trim().slice(0, 60) ||
       (stockCount > 0 ? "In Stock" : "Made to Order");
 
     const project = {
@@ -1851,27 +2461,29 @@
       trackingId,
       trackingStatus: "Published",
       projectType: isCommercial ? "commercial" : "normal",
-      title: String(input.title || "").trim(),
-      tagline: String(input.tagline || "").trim(),
-      domain: input.domain,
-      year: Number(input.year) || 2026,
-      semester: String(input.semester || "").trim() || "S6 · IEDC",
-      status: input.status || (isCommercial ? "Deployed" : "Prototype"),
-      primaryPlatform: String(input.primaryPlatform || "").trim(),
+      title: titleStr || "Untitled Prototype",
+      tagline: String(input.tagline || "").trim().slice(0, 240) || "Student hardware prototype built at IEDC lab.",
+      domain: String(input.domain || "Embedded & IoT").trim().slice(0, 60),
+      year: clampInt(input.year, 2020, 2040, 2026),
+      semester: String(input.semester || "").trim().slice(0, 40) || "S6 · IEDC",
+      status: ["Prototype", "Deployed", "Award Winner"].includes(input.status)
+        ? input.status
+        : isCommercial
+          ? "Deployed"
+          : "Prototype",
+      primaryPlatform: String(input.primaryPlatform || "").trim().slice(0, 120) || "Embedded MCU",
       coverImage,
-      galleryImages: [
-        {
-          src: coverImage,
-          caption:
-            String(input.title || "").trim() +
-            " — primary bench prototype photograph",
-        },
-      ],
-      problemStatement: String(input.problemStatement || "").trim(),
-      architectureSummary: String(input.architectureSummary || "").trim(),
-      lessonsLearned:
-        (input.lessonsLearned && input.lessonsLearned.trim()) ||
-        "Bench bring-up validated initial power rails and peripheral communications; next revision tightens enclosure tolerances.",
+      galleryImages: normalizedGallery,
+      problemStatement:
+        String(input.problemStatement || "").trim().slice(0, 2000) ||
+        "Student engineering prototype addressing a campus hardware requirement.",
+      architectureSummary:
+        String(input.architectureSummary || "").trim().slice(0, 2000) ||
+        "Custom hardware assembly tested at the IEDC instrumentation workbench.",
+      lessonsLearned: (
+        (input.lessonsLearned && String(input.lessonsLearned).trim()) ||
+        "Bench bring-up validated initial power rails and peripheral communications; next revision tightens enclosure tolerances."
+      ).slice(0, 2000),
       keySpecs: [
         {
           label:
@@ -1903,10 +2515,15 @@
         ...extraBom,
       ],
       team: customTeam,
+      taggedMemberUids: taggedUids,
       mentor:
-        (input.mentor && String(input.mentor).trim()) ||
-        "IEDC Bench Review Queue",
+        ((input.mentor && String(input.mentor).trim()) ||
+        "IEDC Bench Review Queue").slice(0, 120),
       links: customLinks,
+      authorUid: (builder && (builder.uid || builder.id)) || "guest-session",
+      authorName: String((builder && builder.name) || (input.teamLeader || "Student Builder")).trim().slice(0, 100),
+      authorEmail: String((builder && builder.email) || "").trim().slice(0, 160),
+      createdAt: new Date().toISOString(),
     };
 
     if (isCommercial) {
@@ -1944,6 +2561,40 @@
         submittedBuilds: [project, ...prev.submittedBuilds],
       })
     );
+
+    const authUid =
+      cloudConfigured &&
+      fbServices &&
+      fbServices.auth &&
+      fbServices.auth.currentUser &&
+      fbServices.auth.currentUser.uid;
+    if (authUid && fbServices.setDoc && fbServices.doc && fbServices.db) {
+      const firestoreProject = Object.assign({}, project, {
+        authorUid: authUid,
+      });
+      delete firestoreProject.authorEmail;
+      project.cloudSynced = false;
+      project.cloudPromise = fbServices
+        .setDoc(fbServices.doc(fbServices.db, "projects", project.slug), firestoreProject)
+        .then(() => {
+          project.cloudSynced = true;
+          commit((prev) =>
+            Object.assign({}, prev, {
+              submittedBuilds: prev.submittedBuilds.map((b) =>
+                b.slug === project.slug
+                  ? Object.assign({}, b, { cloudSynced: true })
+                  : b
+              ),
+            })
+          );
+          return { ok: true };
+        })
+        .catch((err) => ({
+          ok: false,
+          error: formatFirebaseError(err, "Saved locally; Firestore publish failed."),
+        }));
+    }
+
     return project;
   }
 
@@ -1953,6 +2604,19 @@
         submittedBuilds: prev.submittedBuilds.filter((b) => b.slug !== slug),
       })
     );
+    const authUid =
+      cloudConfigured &&
+      fbServices &&
+      fbServices.auth &&
+      fbServices.auth.currentUser &&
+      fbServices.auth.currentUser.uid;
+    if (authUid && fbServices.deleteDoc && fbServices.doc && fbServices.db) {
+      fbServices
+        .deleteDoc(fbServices.doc(fbServices.db, "projects", slug))
+        .catch(() => {
+          // Ignore delete error if offline or already deleted
+        });
+    }
   }
 
   async function addBenchBooking(input) {
@@ -2198,8 +2862,13 @@
 
   async function listPendingStudentVerifications() {
     const user = getUser();
-    if (!user || user.accountType !== "faculty") {
-      return { ok: false, error: "Faculty account required.", students: [] };
+    const isAdmin = isDeveloperAdmin(user);
+    if (!user || (user.accountType !== "faculty" && !isAdmin)) {
+      return {
+        ok: false,
+        error: "Faculty or Developer Admin account required.",
+        students: [],
+      };
     }
 
     if (cloudConfigured) {
@@ -2256,8 +2925,9 @@
 
   async function reviewStudentIdVerification(studentUid, input) {
     const user = getUser();
-    if (!user || user.accountType !== "faculty") {
-      return { ok: false, error: "Faculty account required." };
+    const isAdmin = isDeveloperAdmin(user);
+    if (!user || (user.accountType !== "faculty" && !isAdmin)) {
+      return { ok: false, error: "Faculty or Developer Admin account required." };
     }
     const decision =
       input && input.decision === "Verified" ? "Verified" : "Rejected";
@@ -2318,6 +2988,497 @@
     return { ok: true };
   }
 
+  async function adminListUsers() {
+    const user = getUser();
+    if (!isDeveloperAdmin(user)) {
+      return { ok: false, error: "Developer Admin access required.", users: [] };
+    }
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) {
+        return { ok: false, error: "Firebase SDK not ready.", users: [] };
+      }
+      try {
+        const snapshot = await fbServices.getDocs(
+          fbServices.collection(fbServices.db, "users")
+        );
+        const rows = [];
+        snapshot.forEach((docSnap) => {
+          rows.push(Object.assign({ id: docSnap.id }, docSnap.data()));
+        });
+        rows.sort((a, b) =>
+          String(a.name || "").localeCompare(String(b.name || ""))
+        );
+        return { ok: true, users: rows };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to list website user accounts."),
+          users: [],
+        };
+      }
+    }
+    return { ok: true, users: state.members.slice() };
+  }
+
+  async function adminUpdateUser(targetUid, patch) {
+    const actor = getUser();
+    if (!isDeveloperAdmin(actor)) {
+      return { ok: false, error: "Developer Admin access required." };
+    }
+    const cleanPatch = {};
+    if (patch.name !== undefined) {
+      cleanPatch.name = String(patch.name).trim().slice(0, 100) || "Member";
+    }
+    if (patch.role !== undefined) {
+      cleanPatch.role = String(patch.role).trim().slice(0, 80) || "Member";
+    }
+    if (patch.department !== undefined) {
+      cleanPatch.department = String(patch.department).trim().slice(0, 60) || "ECE";
+    }
+    if (patch.batchYear !== undefined) {
+      cleanPatch.batchYear = clampInt(patch.batchYear, 2020, 2040, 2026);
+    }
+    if (patch.clearanceLevel !== undefined) {
+      cleanPatch.clearanceLevel =
+        String(patch.clearanceLevel).trim().slice(0, 60) || "Orientation Pending";
+    }
+    if (patch.accountType !== undefined) {
+      cleanPatch.accountType = patch.accountType === "faculty" ? "faculty" : "student";
+    }
+    if (patch.facultyApproved !== undefined) {
+      cleanPatch.facultyApproved = Boolean(patch.facultyApproved);
+    }
+    if (patch.developerAdmin !== undefined) {
+      cleanPatch.developerAdmin = Boolean(patch.developerAdmin);
+    }
+    if (patch.idVerificationStatus !== undefined) {
+      cleanPatch.idVerificationStatus = patch.idVerificationStatus;
+      cleanPatch.idReviewedBy = String(actor.email || actor.uid || actor.id).slice(0, 160);
+      cleanPatch.idReviewedAt = new Date().toISOString();
+    }
+    if (patch.idReviewNote !== undefined) {
+      cleanPatch.idReviewNote = String(patch.idReviewNote).trim().slice(0, 240);
+    }
+    cleanPatch.updatedAt = new Date().toISOString();
+
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) return { ok: false, error: "Firebase SDK not ready." };
+      try {
+        const ref = fbServices.doc(fbServices.db, "users", targetUid);
+        const snap = await fbServices.getDoc(ref);
+        if (!snap.exists()) return { ok: false, error: "User document not found." };
+        const merged = Object.assign({}, snap.data(), cleanPatch);
+        await fbServices.updateDoc(ref, cleanPatch);
+        syncMemberDirectoryDoc(fbServices, targetUid, merged);
+        return { ok: true, user: merged };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to update user profile."),
+        };
+      }
+    }
+
+    let updatedMember = null;
+    commit((prev) => ({
+      ...prev,
+      members: prev.members.map((m) => {
+        if (m.id === targetUid) {
+          updatedMember = Object.assign({}, m, cleanPatch);
+          return updatedMember;
+        }
+        return m;
+      }),
+    }));
+    return updatedMember
+      ? { ok: true, user: updatedMember }
+      : { ok: false, error: "User not found." };
+  }
+
+  async function adminDeleteUser(targetUid) {
+    const actor = getUser();
+    if (!isDeveloperAdmin(actor)) {
+      return { ok: false, error: "Developer Admin access required." };
+    }
+    if (targetUid === (actor.uid || actor.id)) {
+      return { ok: false, error: "Cannot delete your own active admin account." };
+    }
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) return { ok: false, error: "Firebase SDK not ready." };
+      try {
+        await fbServices.deleteDoc(fbServices.doc(fbServices.db, "users", targetUid));
+        await fbServices
+          .deleteDoc(fbServices.doc(fbServices.db, "memberDirectory", targetUid))
+          .catch(() => {});
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: formatFirebaseError(err, "Unable to delete user.") };
+      }
+    }
+    commit((prev) => ({
+      ...prev,
+      members: prev.members.filter((m) => m.id !== targetUid),
+    }));
+    return { ok: true };
+  }
+
+  async function adminUpdateProject(slug, patch) {
+    const actor = getUser();
+    if (!isDeveloperAdmin(actor)) {
+      return { ok: false, error: "Developer Admin access required." };
+    }
+    const cleanSlug = String(slug || "").trim();
+    const submitted = getSubmittedBuilds().find((p) => p.slug === cleanSlug);
+    const builtin =
+      !submitted &&
+      ((window.IEDC && window.IEDC.HARDWARE_PROJECTS) || []).find(
+        (p) => p.slug === cleanSlug
+      );
+
+    if (!submitted && !builtin) {
+      return { ok: false, error: "Project not found." };
+    }
+
+    const p = patch || {};
+    if (submitted) {
+      const nextProj = Object.assign({}, submitted);
+      if (p.status) nextProj.status = p.status;
+      if (p.projectType === "commercial" || p.projectType === "normal") {
+        nextProj.projectType = p.projectType;
+      }
+      if (p.title) nextProj.title = String(p.title).trim().slice(0, 140);
+      if (p.tagline) nextProj.tagline = String(p.tagline).trim().slice(0, 240);
+
+      if (nextProj.projectType === "commercial") {
+        const baseProd = submitted.product || {
+          sku: `IEDC-PRD-${String(200 + getSubmittedBuilds().length).padStart(3, "0")}`,
+          productTitle: nextProj.title,
+          priceInr: 4500,
+          unitLabel: "per unit",
+          stockCount: 5,
+          availability: "In Stock",
+          validationStatus: "Commercial Validated",
+          listingStage: "Live for Buyers",
+          leadTime: "Ships in 2–3 days",
+          warranty: "6-month IEDC lab support",
+          minOrderQty: 1,
+          highlights: [nextProj.tagline, `Built on ${nextProj.primaryPlatform}`],
+        };
+        nextProj.product = Object.assign({}, baseProd, {
+          sku: (p.sku && String(p.sku).trim().toUpperCase()) || baseProd.sku,
+          priceInr:
+            p.priceInr !== undefined
+              ? Math.round(Math.max(100, Number(p.priceInr) || baseProd.priceInr))
+              : baseProd.priceInr,
+          stockCount:
+            p.stockCount !== undefined
+              ? clampInt(p.stockCount, 0, 100000, baseProd.stockCount)
+              : baseProd.stockCount,
+          availability: p.availability || baseProd.availability,
+        });
+        delete nextProj.academicReview;
+      } else {
+        delete nextProj.product;
+        nextProj.academicReview = submitted.academicReview || {
+          stage: "Academic Evaluation & Review",
+          outcome: "Portfolio & Showcase Archive",
+          track: "Academic & Research",
+        };
+      }
+      nextProj.updatedAt = new Date().toISOString();
+
+      commit((prev) => ({
+        ...prev,
+        submittedBuilds: prev.submittedBuilds.map((b) =>
+          b.slug === cleanSlug ? nextProj : b
+        ),
+      }));
+
+      if (cloudConfigured && fbServices && fbServices.setDoc) {
+        try {
+          const fsPayload = Object.assign({}, nextProj);
+          delete fsPayload.authorEmail;
+          delete fsPayload.cloudSynced;
+          delete fsPayload.cloudPromise;
+          await fbServices.setDoc(
+            fbServices.doc(fbServices.db, "projects", cleanSlug),
+            fsPayload
+          );
+        } catch (err) {
+          return {
+            ok: false,
+            error: formatFirebaseError(err, "Unable to update project in Firestore."),
+          };
+        }
+      }
+      return { ok: true, project: nextProj };
+    }
+
+    // Built-in catalog override persisted via siteSettings
+    const settings = getSiteSettings();
+    const nextOverrides = Object.assign({}, settings.projectOverrides || {});
+    const prevOv = nextOverrides[cleanSlug] || {};
+    const nextOv = Object.assign({}, prevOv);
+    if (p.status) nextOv.status = p.status;
+    if (p.projectType === "commercial" || p.projectType === "normal") {
+      nextOv.projectType = p.projectType;
+    }
+    const targetType = nextOv.projectType || builtin.projectType || "normal";
+    if (targetType === "commercial") {
+      const baseProd = (prevOv.product || builtin.product || {
+        sku: `IEDC-PRD-${cleanSlug.slice(0, 6).toUpperCase()}`,
+        productTitle: builtin.title,
+        priceInr: 4500,
+        unitLabel: "per unit",
+        stockCount: 5,
+        availability: "In Stock",
+        validationStatus: "Commercial Validated",
+        listingStage: "Live for Buyers",
+        leadTime: "Ships in 2–3 days",
+        warranty: "6-month IEDC lab support",
+        minOrderQty: 1,
+      });
+      nextOv.product = Object.assign({}, baseProd, {
+        priceInr:
+          p.priceInr !== undefined
+            ? Math.round(Math.max(100, Number(p.priceInr) || baseProd.priceInr))
+            : baseProd.priceInr,
+        stockCount:
+          p.stockCount !== undefined
+            ? clampInt(p.stockCount, 0, 100000, baseProd.stockCount)
+            : baseProd.stockCount,
+        availability: p.availability || baseProd.availability,
+      });
+    }
+    nextOverrides[cleanSlug] = nextOv;
+    return updateSiteSettings({ projectOverrides: nextOverrides });
+  }
+
+  async function adminToggleHideProject(slug) {
+    const actor = getUser();
+    if (!isDeveloperAdmin(actor)) {
+      return { ok: false, error: "Developer Admin access required." };
+    }
+    const settings = getSiteSettings();
+    const current = new Set(settings.hiddenBuiltinSlugs || []);
+    const hiddenNow = current.has(slug);
+    if (hiddenNow) current.delete(slug);
+    else current.add(slug);
+    const res = await updateSiteSettings({
+      hiddenBuiltinSlugs: Array.from(current),
+    });
+    return Object.assign({ hidden: !hiddenNow }, res);
+  }
+
+  async function adminListAllBookings() {
+    const actor = getUser();
+    if (!isDeveloperAdmin(actor)) {
+      return { ok: false, error: "Developer Admin access required.", bookings: [] };
+    }
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) return { ok: false, error: "Firebase SDK not ready.", bookings: [] };
+      try {
+        const snapshot = await fbServices.getDocs(
+          fbServices.collection(fbServices.db, "bookings")
+        );
+        const rows = [];
+        snapshot.forEach((docSnap) => {
+          rows.push(Object.assign({ id: docSnap.id }, docSnap.data()));
+        });
+        rows.sort((a, b) =>
+          String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+        );
+        return { ok: true, bookings: rows };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to list all bench bookings."),
+          bookings: [],
+        };
+      }
+    }
+    return { ok: true, bookings: state.bookings.slice() };
+  }
+
+  async function adminUpdateBookingStatus(bookingId, status) {
+    const actor = getUser();
+    if (!isDeveloperAdmin(actor)) {
+      return { ok: false, error: "Developer Admin access required." };
+    }
+    const allowed = ["Confirmed", "Waitlisted", "Completed", "Cancelled"];
+    const nextStatus = allowed.includes(status) ? status : "Confirmed";
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) return { ok: false, error: "Firebase SDK not ready." };
+      try {
+        await fbServices.updateDoc(
+          fbServices.doc(fbServices.db, "bookings", bookingId),
+          { status: nextStatus }
+        );
+        cloudBookings = cloudBookings.map((b) =>
+          b.id === bookingId ? Object.assign({}, b, { status: nextStatus }) : b
+        );
+        notify();
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: formatFirebaseError(err, "Unable to update booking status.") };
+      }
+    }
+    commit((prev) => ({
+      ...prev,
+      bookings: prev.bookings.map((b) =>
+        b.id === bookingId ? Object.assign({}, b, { status: nextStatus }) : b
+      ),
+    }));
+    return { ok: true };
+  }
+
+  async function adminListProductOrders() {
+    const actor = getUser();
+    if (!isDeveloperAdmin(actor)) {
+      return { ok: false, error: "Developer Admin access required.", orders: [] };
+    }
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) return { ok: false, error: "Firebase SDK not ready.", orders: [] };
+      try {
+        const snapshot = await fbServices.getDocs(
+          fbServices.collection(fbServices.db, "productOrders")
+        );
+        const cloudRows = [];
+        snapshot.forEach((d) => cloudRows.push(Object.assign({ id: d.id }, d.data())));
+        const seenIds = new Set(cloudRows.map((o) => o.id));
+        const merged = [
+          ...cloudRows,
+          ...(state.productOrders || []).filter((o) => !seenIds.has(o.id)),
+        ].sort((a, b) =>
+          String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+        );
+        return { ok: true, orders: merged };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to load commercial orders."),
+          orders: (state.productOrders || []).slice(),
+        };
+      }
+    }
+    return { ok: true, orders: (state.productOrders || []).slice() };
+  }
+
+  async function adminUpdateOrderStatus(orderId, status) {
+    const actor = getUser();
+    if (!isDeveloperAdmin(actor)) {
+      return { ok: false, error: "Developer Admin access required." };
+    }
+    const allowed = ["Pending", "Confirmed", "Dispatched", "Cancelled"];
+    const nextStatus = allowed.includes(status) ? status : "Confirmed";
+    const nowIso = new Date().toISOString();
+
+    if (cloudConfigured && fbServices && fbServices.updateDoc) {
+      try {
+        await fbServices.updateDoc(
+          fbServices.doc(fbServices.db, "productOrders", orderId),
+          { status: nextStatus, updatedAt: nowIso }
+        );
+      } catch {
+        // Ignore if order only exists in local storage
+      }
+    }
+
+    commit((prev) => ({
+      ...prev,
+      productOrders: (prev.productOrders || []).map((o) =>
+        o.id === orderId ? Object.assign({}, o, { status: nextStatus, updatedAt: nowIso }) : o
+      ),
+    }));
+    return { ok: true };
+  }
+
+  async function adminListAllowlists() {
+    const actor = getUser();
+    if (!isDeveloperAdmin(actor)) {
+      return {
+        ok: false,
+        error: "Developer Admin access required.",
+        faculty: [],
+        admins: DEVELOPER_ADMIN_EMAILS.slice(),
+      };
+    }
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) {
+        return { ok: false, error: "Firebase SDK not ready.", faculty: [], admins: [] };
+      }
+      try {
+        const [facSnap, admSnap] = await Promise.all([
+          fbServices.getDocs(fbServices.collection(fbServices.db, "facultyAllowlist")),
+          fbServices.getDocs(fbServices.collection(fbServices.db, "adminAllowlist")),
+        ]);
+        const faculty = [];
+        const admins = [];
+        facSnap.forEach((d) => faculty.push(d.id));
+        admSnap.forEach((d) => admins.push(d.id));
+        return { ok: true, faculty: faculty.sort(), admins: admins.sort() };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to read allowlists."),
+          faculty: [],
+          admins: [],
+        };
+      }
+    }
+    return {
+      ok: true,
+      faculty: (state.facultyAllowlist || []).slice(),
+      admins: (state.adminAllowlist || []).slice(),
+    };
+  }
+
+  async function adminModifyAllowlist(listType, email, action) {
+    const actor = getUser();
+    if (!isDeveloperAdmin(actor)) {
+      return { ok: false, error: "Developer Admin access required." };
+    }
+    const normalized = String(email || "").trim().toLowerCase();
+    if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      return { ok: false, error: "Enter a valid email address." };
+    }
+    const collName = listType === "admin" ? "adminAllowlist" : "facultyAllowlist";
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) return { ok: false, error: "Firebase SDK not ready." };
+      try {
+        const docRef = fbServices.doc(fbServices.db, collName, normalized);
+        if (action === "remove") {
+          await fbServices.deleteDoc(docRef);
+        } else {
+          await fbServices.setDoc(docRef, {
+            email: normalized,
+            addedBy: String(actor.email || actor.uid || "").slice(0, 160),
+            addedAt: new Date().toISOString(),
+          });
+        }
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: formatFirebaseError(err, "Unable to update allowlist.") };
+      }
+    }
+    const key = listType === "admin" ? "adminAllowlist" : "facultyAllowlist";
+    commit((prev) => {
+      const cur = new Set(prev[key] || []);
+      if (action === "remove") cur.delete(normalized);
+      else cur.add(normalized);
+      return Object.assign({}, prev, { [key]: Array.from(cur).sort() });
+    });
+    return { ok: true };
+  }
+
   function subscribe(fn) {
     listeners.add(fn);
     return function unsubscribe() {
@@ -2333,8 +3494,17 @@
     getFacultyConfig,
     validateOfficialFacultyEmail,
     getUser,
+    isDeveloperAdmin,
+    DEVELOPER_ADMIN_EMAILS,
+    getSiteSettings,
+    updateSiteSettings,
     getDemoAccounts,
     getSavedSlugs,
+    getSavedNotes,
+    getSavedNote,
+    setSavedNote,
+    getRegisteredMembers,
+    getTaggedProjectsForMember,
     getSubmittedBuilds,
     getAllProjects,
     getProductOrders,
@@ -2358,8 +3528,20 @@
     updateProfile,
     submitIdVerification,
     compressIdCardImage,
+    compressProjectImage,
     listPendingStudentVerifications,
     reviewStudentIdVerification,
+    adminListUsers,
+    adminUpdateUser,
+    adminDeleteUser,
+    adminUpdateProject,
+    adminToggleHideProject,
+    adminListAllBookings,
+    adminUpdateBookingStatus,
+    adminListProductOrders,
+    adminUpdateOrderStatus,
+    adminListAllowlists,
+    adminModifyAllowlist,
     isSaved,
     toggleSavedBuild,
     addSubmittedBuild,

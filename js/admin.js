@@ -1,0 +1,1152 @@
+(function () {
+  const {
+    HARDWARE_PROJECTS,
+    siteConfig,
+    escapeHtml,
+    formatPriceInr,
+    ICONS,
+    renderHeader,
+    renderFooter,
+  } = window.IEDC;
+  const auth = window.IEDCAuth;
+
+  renderHeader("admin");
+  renderFooter();
+
+  if (auth) {
+    auth.subscribe(() => {
+      renderHeader("admin");
+      if (state.loadedForUid && (!auth.getUser() || (auth.getUser().uid || auth.getUser().id) !== state.loadedForUid)) {
+        state.loadedForUid = "";
+      }
+      render();
+    });
+  }
+
+  const root = document.getElementById("admin-root");
+  if (!root || !auth) return;
+
+  const urlTab = new URLSearchParams(window.location.search).get("tab");
+  const VALID_TABS = ["overview", "reviews", "users", "projects", "ops", "settings"];
+
+  const state = {
+    activeTab: VALID_TABS.includes(urlTab) ? urlTab : "overview",
+    loadedForUid: "",
+    loading: false,
+    actionMsg: "",
+    errorMsg: "",
+    pendingStudents: [],
+    reviewError: "",
+    needsEmailVerification: false,
+    users: [],
+    userSearch: "",
+    userRoleFilter: "all",
+    bookings: [],
+    orders: [],
+    allowlists: { faculty: [], admins: [] },
+    projectSearch: "",
+    projectTypeFilter: "all",
+  };
+
+  async function loadAdminWorkspace(uid) {
+    if (!uid || state.loading) return;
+    state.loading = true;
+    state.loadedForUid = uid;
+    state.errorMsg = "";
+    render();
+
+    try {
+      const [revRes, usersRes, bkRes, ordRes, allowRes] = await Promise.all([
+        auth.listPendingStudentVerifications(),
+        auth.adminListUsers(),
+        auth.adminListAllBookings(),
+        auth.adminListProductOrders(),
+        auth.adminListAllowlists(),
+      ]);
+
+      state.pendingStudents = revRes.ok ? revRes.students || [] : [];
+      state.reviewError = revRes.ok ? "" : revRes.error || "";
+      state.needsEmailVerification = Boolean(revRes.needsEmailVerification);
+
+      state.users = usersRes.ok ? usersRes.users || [] : [];
+      if (!usersRes.ok && usersRes.error) state.errorMsg = usersRes.error;
+
+      state.bookings = bkRes.ok ? bkRes.bookings || [] : [];
+      state.orders = ordRes.ok ? ordRes.orders || [] : auth.getProductOrders();
+      state.allowlists = allowRes.ok
+        ? { faculty: allowRes.faculty || [], admins: allowRes.admins || [] }
+        : { faculty: [], admins: auth.DEVELOPER_ADMIN_EMAILS || [] };
+    } catch (err) {
+      state.errorMsg = (err && err.message) || "Failed to load admin console data.";
+    } finally {
+      state.loading = false;
+      render();
+    }
+  }
+
+  function renderSignedOutGate() {
+    const demoAccounts = auth.getDemoAccounts ? auth.getDemoAccounts() : [];
+    const cloudOn = auth.isCloudEnabled();
+
+    root.innerHTML = `
+      <div class="mx-auto max-w-lg rounded-2xl border border-border/90 bg-card p-8 text-center shadow-xs">
+        <div class="mx-auto mb-4 inline-flex size-12 items-center justify-center rounded-xl border border-lab/30 bg-lab-soft text-lab">
+          ${ICONS.shieldCheck("size-6")}
+        </div>
+        <h1 class="font-heading text-2xl font-bold text-foreground">Developer Admin Control Panel</h1>
+        <p class="mt-2 text-sm text-muted-foreground">
+          Sign in with an authorized, email-verified IEDC Developer Admin account to manage student ID verifications, user roles, project listings, lab bookings, and website configuration.
+        </p>
+        <div class="mt-6 flex flex-wrap justify-center gap-3">
+          <a href="login.html" class="inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab">Sign In as Developer Admin</a>
+          <a href="developers.html" class="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-5 text-sm font-medium hover:bg-muted">Back to Developers</a>
+        </div>
+        ${
+          !cloudOn && demoAccounts.length > 0
+            ? `
+          <div class="mt-6 border-t border-border/80 pt-5 text-left">
+            <p class="mb-4 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Local Demo Mode — Quick Developer Sign-In</p>
+            <div class="flex flex-wrap gap-2">
+              ${demoAccounts
+                .filter((d) => d.id === "member-dev-admin" || (auth.DEVELOPER_ADMIN_EMAILS || []).includes(d.email.toLowerCase()))
+                .map(
+                  (acc) => `
+                <button type="button" data-demo-admin="${escapeHtml(acc.email)}" class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-lab/35 bg-lab-soft/45 px-3 text-xs font-medium text-lab hover:bg-lab hover:text-white">
+                  <span>${escapeHtml(acc.name)} (${escapeHtml(acc.role)})</span>
+                </button>
+              `
+                )
+                .join("")}
+            </div>
+          </div>
+        `
+            : ""
+        }
+      </div>
+    `;
+
+    root.querySelectorAll("[data-demo-admin]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        auth.signInDemo(btn.getAttribute("data-demo-admin") || "");
+        state.loadedForUid = "";
+        render();
+      });
+    });
+  }
+
+  function renderAccessDenied(user) {
+    root.innerHTML = `
+      <div class="mx-auto max-w-lg rounded-2xl border border-destructive/35 bg-card p-8 text-center shadow-xs">
+        <div class="mx-auto mb-4 inline-flex size-12 items-center justify-center rounded-xl border border-destructive/35 bg-destructive/5 text-destructive">
+          ${ICONS.alertCircle("size-6")}
+        </div>
+        <h1 class="font-heading text-2xl font-bold text-foreground">Developer Admin Access Required</h1>
+        <p class="mt-2 text-sm text-muted-foreground">
+          You are signed in as <span class="font-mono text-foreground">${escapeHtml(user.email || user.name)}</span>${user.emailVerified ? "" : " (email unverified)"}. Full website administration is restricted to verified IEDC Developer Admins.
+        </p>
+        <div class="mt-6 flex flex-wrap justify-center gap-3">
+          <a href="profile.html" class="inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-lab">Open Member Workbench</a>
+          <a href="index.html" class="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-5 text-sm font-medium hover:bg-muted">Return Home</a>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderOverviewTab(allProjects, settings) {
+    const submittedCount = auth.getSubmittedBuilds().length;
+    const commercialCount = allProjects.filter((p) => p.projectType === "commercial").length;
+    const hiddenCount = (settings.hiddenBuiltinSlugs || []).length;
+    const facultyCount = state.users.filter((u) => u.accountType === "faculty").length;
+    const adminCount = state.users.filter((u) => u.developerAdmin || (auth.DEVELOPER_ADMIN_EMAILS || []).includes(String(u.email || "").toLowerCase())).length;
+
+    return `
+      <div class="grid gap-6 lg:grid-cols-12">
+        <section class="rounded-2xl border border-border bg-card p-6 lg:col-span-7 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+            <div>
+              <h2 class="font-heading text-lg font-semibold text-foreground">System Control Summary</h2>
+              <p class="text-xs text-muted-foreground">Live posture across student verifications, catalog state, and lab portals.</p>
+            </div>
+            <button type="button" id="admin-refresh-all" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">
+              ${ICONS.rotateCcw("size-3.5")}
+              <span>Sync All</span>
+            </button>
+          </div>
+
+          <dl class="grid gap-3 sm:grid-cols-2">
+            <div class="rounded-xl border border-border bg-background p-4">
+              <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Announcement Banner</dt>
+              <dd class="mt-1 font-heading text-base font-semibold ${settings.banner.enabled ? "text-lab" : "text-muted-foreground"}">${settings.banner.enabled ? "Live on Site" : "Disabled"}</dd>
+              <p class="mt-1 truncate text-xs text-muted-foreground">${escapeHtml(settings.banner.message || "No active site banner message.")}</p>
+            </div>
+            <div class="rounded-xl border border-border bg-background p-4">
+              <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Portal Intake Toggles</dt>
+              <dd class="mt-1 font-mono text-xs text-foreground">Submissions: <strong class="${settings.submissionsOpen !== false ? "text-lab" : "text-copper"}">${settings.submissionsOpen !== false ? "OPEN" : "PAUSED"}</strong> · Bookings: <strong class="${settings.bookingsOpen !== false ? "text-lab" : "text-copper"}">${settings.bookingsOpen !== false ? "OPEN" : "PAUSED"}</strong></dd>
+              <p class="mt-1 font-mono text-[11px] text-muted-foreground">Featured slug: ${escapeHtml(settings.featuredSlug || "default")}</p>
+            </div>
+            <div class="rounded-xl border border-border bg-background p-4">
+              <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Portfolio &amp; Marketplace</dt>
+              <dd class="mt-1 font-heading text-base font-semibold text-foreground">${allProjects.length} Active (${commercialCount} Commercial)</dd>
+              <p class="mt-1 font-mono text-[11px] text-muted-foreground">${submittedCount} student submitted · ${hiddenCount} hidden</p>
+            </div>
+            <div class="rounded-xl border border-border bg-background p-4">
+              <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Accounts &amp; Authority</dt>
+              <dd class="mt-1 font-heading text-base font-semibold text-foreground">${state.users.length} Registered Members</dd>
+              <p class="mt-1 font-mono text-[11px] text-muted-foreground">${facultyCount} faculty · ${adminCount} developer admins</p>
+            </div>
+          </dl>
+        </section>
+
+        <section class="rounded-2xl border border-border bg-card p-6 lg:col-span-5 space-y-4">
+          <h2 class="border-b border-border pb-3 font-heading text-lg font-semibold text-foreground">Quick Governance Actions</h2>
+          <div class="space-y-2.5">
+            <button type="button" data-admin-jump="reviews" class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-background px-4 py-3 text-left transition-colors hover:border-lab/40 hover:bg-muted">
+              <div>
+                <p class="font-heading text-sm font-semibold text-foreground">Faculty ID Review Queue</p>
+                <p class="text-xs text-muted-foreground">Approve or reject uploaded College ID cards (${state.pendingStudents.length} pending)</p>
+              </div>
+              <span class="font-mono text-xs font-semibold text-lab">${state.pendingStudents.length}</span>
+            </button>
+            <button type="button" data-admin-jump="users" class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-background px-4 py-3 text-left transition-colors hover:border-lab/40 hover:bg-muted">
+              <div>
+                <p class="font-heading text-sm font-semibold text-foreground">Approve Faculty &amp; Member Roles</p>
+                <p class="text-xs text-muted-foreground">Manage clearances, facultyApproved &amp; allowlists</p>
+              </div>
+              ${ICONS.chevronRight("size-4 text-muted-foreground")}
+            </button>
+            <button type="button" data-admin-jump="projects" class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-background px-4 py-3 text-left transition-colors hover:border-lab/40 hover:bg-muted">
+              <div>
+                <p class="font-heading text-sm font-semibold text-foreground">Control Projects &amp; Pricing</p>
+                <p class="text-xs text-muted-foreground">Promote commercial products, hide/delete, edit stock</p>
+              </div>
+              ${ICONS.chevronRight("size-4 text-muted-foreground")}
+            </button>
+            <button type="button" data-admin-jump="settings" class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-background px-4 py-3 text-left transition-colors hover:border-lab/40 hover:bg-muted">
+              <div>
+                <p class="font-heading text-sm font-semibold text-foreground">Site Banner &amp; Lab Bay Status</p>
+                <p class="text-xs text-muted-foreground">Publish campus notices &amp; station availability</p>
+              </div>
+              ${ICONS.chevronRight("size-4 text-muted-foreground")}
+            </button>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  function renderReviewsTab() {
+    return `
+      <section class="rounded-2xl border border-border bg-card p-6 sm:p-8">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
+          <div>
+            <h2 class="flex items-center gap-2 font-heading text-lg font-semibold">
+              ${ICONS.shieldCheck("size-4 text-lab")}
+              <span>Student College ID Verifications (Faculty Parity Control)</span>
+            </h2>
+            <p class="mt-1 text-xs text-muted-foreground">
+              Full parity with faculty reviewers: inspect College ID uploads, verify roll numbers, and grant Bench Verified clearance.
+            </p>
+          </div>
+          <button type="button" id="admin-refresh-reviews" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">
+            ${ICONS.rotateCcw("size-3.5")}
+            <span>Refresh Queue</span>
+          </button>
+        </div>
+
+        ${
+          state.reviewError
+            ? `<div role="alert" class="rounded-xl border border-destructive/35 bg-destructive/5 p-4 text-xs text-destructive">${escapeHtml(state.reviewError)}</div>`
+            : state.pendingStudents.length === 0
+              ? `<div class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No pending Student College ID submissions right now.</div>`
+              : `<div class="space-y-4">
+                ${state.pendingStudents
+                  .map(
+                    (st) => `
+                  <article class="faculty-review-card rounded-xl border border-border bg-background p-4">
+                    <div class="space-y-2">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="font-heading text-base font-semibold text-foreground">${escapeHtml(st.name)}</h3>
+                        <span class="rounded bg-copper-soft px-2 py-0.5 font-mono text-[11px] font-medium text-copper">Pending Review</span>
+                      </div>
+                      <p class="font-mono text-xs text-muted-foreground">${escapeHtml(st.department)} ’${escapeHtml(String(st.batchYear || 2027).slice(-2))} · ${escapeHtml(st.email)}</p>
+                      <p class="font-mono text-xs text-foreground">Roll / ID No: <strong>${escapeHtml(st.collegeIdNumber || "—")}</strong></p>
+                      <div class="space-y-1.5 pt-2">
+                        <label for="admin-review-note-${escapeHtml(st.id)}" class="block text-xs font-medium text-foreground">Coordinator / Admin Note (Optional)</label>
+                        <input id="admin-review-note-${escapeHtml(st.id)}" type="text" maxlength="240" placeholder="e.g. Verified against campus roll list" class="h-9 w-full rounded-lg border border-input bg-card px-3 text-xs outline-none focus-visible:border-ring" />
+                      </div>
+                      <div class="flex flex-wrap gap-2 pt-2">
+                        <button type="button" data-admin-review="${escapeHtml(st.id)}" data-decision="Verified" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-lab px-3.5 text-xs font-medium text-white hover:bg-lab/90">
+                          ${ICONS.check("size-3.5")}
+                          <span>Approve &amp; Verify</span>
+                        </button>
+                        <button type="button" data-admin-review="${escapeHtml(st.id)}" data-decision="Rejected" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/5 px-3.5 text-xs font-medium text-destructive hover:bg-muted">
+                          ${ICONS.x("size-3.5")}
+                          <span>Reject</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-center rounded-lg border border-border bg-muted p-3">
+                      ${
+                        st.idCardImage
+                          ? `<img src="${escapeHtml(st.idCardImage)}" alt="College ID card for ${escapeHtml(st.name)}" class="id-card-preview-img rounded-sm border border-border bg-white" />`
+                          : `<span class="text-xs text-muted-foreground">No ID image attached</span>`
+                      }
+                    </div>
+                  </article>
+                `
+                  )
+                  .join("")}
+              </div>`
+        }
+      </section>
+    `;
+  }
+
+  function renderUsersTab(currentUser) {
+    const q = state.userSearch.trim().toLowerCase();
+    const currentUid = currentUser.uid || currentUser.id;
+    const visibleUsers = state.users.filter((u) => {
+      if (state.userRoleFilter === "students" && u.accountType === "faculty") return false;
+      if (state.userRoleFilter === "faculty" && u.accountType !== "faculty") return false;
+      if (state.userRoleFilter === "admins" && !u.developerAdmin && !(auth.DEVELOPER_ADMIN_EMAILS || []).includes(String(u.email || "").toLowerCase())) {
+        return false;
+      }
+      if (!q) return true;
+      return `${u.name || ""} ${u.email || ""} ${u.department || ""} ${u.collegeIdNumber || ""} ${u.clearanceLevel || ""}`
+        .toLowerCase()
+        .includes(q);
+    });
+
+    const CLEARANCES = [
+      "Orientation Pending",
+      "Safety Inducted",
+      "Bench Verified",
+      "Senior Builder",
+      "Lab Coordinator",
+    ];
+
+    return `
+      <div class="grid gap-6 lg:grid-cols-12">
+        <section class="rounded-2xl border border-border bg-card p-6 lg:col-span-8 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <div>
+              <h2 class="font-heading text-lg font-semibold">Website Members &amp; Role Control (${visibleUsers.length})</h2>
+              <p class="text-xs text-muted-foreground">Promote faculty reviewers, edit clearances, or grant/revoke Developer Admin access.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="admin-user-search" type="search" value="${escapeHtml(state.userSearch)}" placeholder="Search name, email, roll…" class="h-9 rounded-md border border-input bg-background px-3 text-xs outline-none focus-visible:border-ring" />
+              <select id="admin-user-filter" class="h-9 rounded-md border border-input bg-background px-2.5 text-xs outline-none">
+                <option value="all" ${state.userRoleFilter === "all" ? "selected" : ""}>All Roles</option>
+                <option value="students" ${state.userRoleFilter === "students" ? "selected" : ""}>Students</option>
+                <option value="faculty" ${state.userRoleFilter === "faculty" ? "selected" : ""}>Faculty</option>
+                <option value="admins" ${state.userRoleFilter === "admins" ? "selected" : ""}>Developer Admins</option>
+              </select>
+            </div>
+          </div>
+
+          ${
+            visibleUsers.length === 0
+              ? `<p class="py-8 text-center text-sm text-muted-foreground">No member records match this filter.</p>`
+              : `<div class="space-y-3">
+                ${visibleUsers
+                  .map((u) => {
+                    const uid = u.uid || u.id;
+                    const isSelf = uid === currentUid;
+                    const isFac = u.accountType === "faculty";
+                    const isDev = Boolean(u.developerAdmin || (auth.DEVELOPER_ADMIN_EMAILS || []).includes(String(u.email || "").toLowerCase()));
+                    return `
+                  <div class="rounded-xl border border-border bg-background p-4 space-y-3">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="font-heading text-sm font-semibold text-foreground">${escapeHtml(u.name || "Member")}</span>
+                          <span class="rounded bg-card px-1.5 py-0.5 font-mono text-[10px] border border-border">${escapeHtml(isFac ? "Faculty" : "Student")}</span>
+                          ${isFac && u.facultyApproved ? `<span class="rounded bg-lab-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">Faculty Approved</span>` : ""}
+                          ${isDev ? `<span class="rounded bg-copper-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-copper">Developer Admin</span>` : ""}
+                          ${isSelf ? `<span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">You</span>` : ""}
+                        </div>
+                        <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(u.email || "")} · ${escapeHtml(u.department || "ECE")} ’${escapeHtml(String(u.batchYear || 2026).slice(-2))}${u.collegeIdNumber ? ` · ID: ${escapeHtml(u.collegeIdNumber)}` : ""}</p>
+                      </div>
+                      <span class="font-mono text-[11px] text-lab">ID Status: ${escapeHtml(u.idVerificationStatus || "Not Submitted")}</span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+                      <select data-user-clearance="${escapeHtml(uid)}" aria-label="Clearance level for ${escapeHtml(u.name)}" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]">
+                        ${CLEARANCES.map((c) => `<option value="${escapeHtml(c)}" ${c === u.clearanceLevel ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+                      </select>
+
+                      <select data-user-type="${escapeHtml(uid)}" aria-label="Account type for ${escapeHtml(u.name)}" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]">
+                        <option value="student" ${!isFac ? "selected" : ""}>Student</option>
+                        <option value="faculty" ${isFac ? "selected" : ""}>Faculty</option>
+                      </select>
+
+                      ${
+                        isFac
+                          ? `<button type="button" data-toggle-faculty="${escapeHtml(uid)}" data-next-val="${u.facultyApproved ? "0" : "1"}" class="inline-flex h-8 cursor-pointer items-center rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:border-lab/40 hover:text-lab">${u.facultyApproved ? "Revoke Faculty Approval" : "Approve Faculty"}</button>`
+                          : ""
+                      }
+
+                      ${
+                        !isSelf
+                          ? `<button type="button" data-toggle-dev="${escapeHtml(uid)}" data-next-val="${u.developerAdmin ? "0" : "1"}" class="inline-flex h-8 cursor-pointer items-center rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:border-lab/40 hover:text-lab">${u.developerAdmin ? "Revoke Dev Admin" : "Grant Dev Admin"}</button>
+                             <button type="button" data-delete-user="${escapeHtml(uid)}" class="inline-flex h-8 cursor-pointer items-center rounded-sm border border-destructive/35 bg-destructive/5 px-2.5 text-xs text-destructive hover:bg-muted">Remove</button>`
+                          : ""
+                      }
+                    </div>
+                  </div>
+                `;
+                  })
+                  .join("")}
+              </div>`
+          }
+        </section>
+
+        <section class="rounded-2xl border border-border bg-card p-6 lg:col-span-4 space-y-5">
+          <div>
+            <h2 class="font-heading text-lg font-semibold">Firestore Allowlists</h2>
+            <p class="mt-1 text-xs text-muted-foreground">Pre-authorize faculty emails or additional developer admins directly in Firestore rules.</p>
+          </div>
+
+          <div class="space-y-3 rounded-xl border border-border bg-background p-4">
+            <p class="font-mono text-xs font-semibold text-lab">Faculty Allowlist (${state.allowlists.faculty.length})</p>
+            <form id="admin-add-faculty-form" class="flex gap-1.5">
+              <input id="admin-add-faculty-email" type="email" required placeholder="prof@iem.edu.in" class="h-8 min-w-0 flex-1 rounded-sm border border-input bg-card px-2.5 text-xs outline-none" />
+              <button type="submit" class="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-sm bg-lab px-3 text-xs font-medium text-white hover:bg-lab/90">Add</button>
+            </form>
+            <ul class="space-y-1.5">
+              ${
+                state.allowlists.faculty.length === 0
+                  ? `<li class="text-[11px] text-muted-foreground">No extra allowlist emails stored yet.</li>`
+                  : state.allowlists.faculty
+                      .map(
+                        (em) => `
+                  <li class="flex items-center justify-between gap-2 rounded-sm border border-border bg-card px-2.5 py-1.5 font-mono text-[11px]">
+                    <span class="truncate">${escapeHtml(em)}</span>
+                    <button type="button" data-rm-allowlist="faculty" data-allowlist-email="${escapeHtml(em)}" class="cursor-pointer text-muted-foreground hover:text-destructive">Remove</button>
+                  </li>
+                `
+                      )
+                      .join("")
+              }
+            </ul>
+          </div>
+
+          <div class="space-y-3 rounded-xl border border-border bg-background p-4">
+            <p class="font-mono text-xs font-semibold text-copper">Developer Admin Allowlist</p>
+            <p class="text-[11px] text-muted-foreground">Built-in core devs: ${(auth.DEVELOPER_ADMIN_EMAILS || []).map(escapeHtml).join(", ")}</p>
+            <form id="admin-add-admin-form" class="flex gap-1.5">
+              <input id="admin-add-admin-email" type="email" required placeholder="dev@iem.edu.in" class="h-8 min-w-0 flex-1 rounded-sm border border-input bg-card px-2.5 text-xs outline-none" />
+              <button type="submit" class="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-sm bg-primary px-3 text-xs font-medium text-white hover:bg-lab">Add</button>
+            </form>
+            <ul class="space-y-1.5">
+              ${state.allowlists.admins
+                .filter((em) => !(auth.DEVELOPER_ADMIN_EMAILS || []).includes(em))
+                .map(
+                  (em) => `
+                <li class="flex items-center justify-between gap-2 rounded-sm border border-border bg-card px-2.5 py-1.5 font-mono text-[11px]">
+                  <span class="truncate">${escapeHtml(em)}</span>
+                  <button type="button" data-rm-allowlist="admin" data-allowlist-email="${escapeHtml(em)}" class="cursor-pointer text-muted-foreground hover:text-destructive">Remove</button>
+                </li>
+              `
+                )
+                .join("")}
+            </ul>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  function renderProjectsTab(settings) {
+    const all = auth.getAllProjects({ includeHidden: true });
+    const submittedSlugs = new Set(auth.getSubmittedBuilds().map((p) => p.slug));
+    const hiddenSet = new Set(settings.hiddenBuiltinSlugs || []);
+    const pq = state.projectSearch.trim().toLowerCase();
+
+    const visible = all.filter((p) => {
+      const pType = p.projectType === "commercial" ? "commercial" : "normal";
+      if (state.projectTypeFilter !== "all" && pType !== state.projectTypeFilter) return false;
+      if (!pq) return true;
+      return `${p.title} ${p.slug} ${p.domain} ${p.primaryPlatform} ${p.authorName || ""}`
+        .toLowerCase()
+        .includes(pq);
+    });
+
+    return `
+      <section class="rounded-2xl border border-border bg-card p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+          <div>
+            <h2 class="font-heading text-lg font-semibold">Projects &amp; Commercial Marketplace Control (${visible.length})</h2>
+            <p class="text-xs text-muted-foreground">Reclassify Normal vs Commercial products, tune pricing &amp; inventory, feature homepage spotlights, or remove/hide builds.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="admin-proj-search" type="search" value="${escapeHtml(state.projectSearch)}" placeholder="Search builds or slug…" class="h-9 rounded-md border border-input bg-background px-3 text-xs outline-none" />
+            <select id="admin-proj-type" class="h-9 rounded-md border border-input bg-background px-2.5 text-xs outline-none">
+              <option value="all" ${state.projectTypeFilter === "all" ? "selected" : ""}>All Types</option>
+              <option value="normal" ${state.projectTypeFilter === "normal" ? "selected" : ""}>Normal / Academic</option>
+              <option value="commercial" ${state.projectTypeFilter === "commercial" ? "selected" : ""}>Commercial Products</option>
+            </select>
+            <a href="lab.html#submit" class="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-lab">
+              ${ICONS.plusCircle("size-3.5")}
+              <span>New Build</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          ${visible
+            .map((p) => {
+              const isSubmitted = submittedSlugs.has(p.slug);
+              const isHidden = hiddenSet.has(p.slug);
+              const isCommercial = p.projectType === "commercial";
+              const isFeatured = settings.featuredSlug ? settings.featuredSlug === p.slug : Boolean(p.featured);
+              const price = (p.product && p.product.priceInr) || 4500;
+              const stock = (p.product && p.product.stockCount) ?? 5;
+
+              return `
+            <div class="rounded-xl border ${isHidden ? "border-destructive/35 bg-destructive/5" : "border-border bg-background"} p-4 space-y-3">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-start gap-3 min-w-0 flex-1">
+                  <img src="${escapeHtml(p.coverImage)}" alt="${escapeHtml(p.title)}" class="aspect-16/10 shrink-0 rounded-sm border border-border object-cover" style="width:4.5rem" />
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="font-heading text-sm font-semibold text-foreground hover:text-lab">${escapeHtml(p.title)}</a>
+                      <span class="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px]">${isSubmitted ? "Student Submitted" : "Core Archive"}</span>
+                      ${isFeatured ? `<span class="rounded bg-lab-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">Homepage Spotlight</span>` : ""}
+                      ${isHidden ? `<span class="rounded bg-destructive/5 px-1.5 py-0.5 font-mono text-[10px] text-destructive">Hidden</span>` : ""}
+                    </div>
+                    <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(p.slug)} · ${escapeHtml(p.domain)} · ${escapeHtml(p.primaryPlatform)}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+                <select data-proj-type="${escapeHtml(p.slug)}" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]">
+                  <option value="normal" ${!isCommercial ? "selected" : ""}>Normal / Academic</option>
+                  <option value="commercial" ${isCommercial ? "selected" : ""}>Commercial Product</option>
+                </select>
+                <select data-proj-status="${escapeHtml(p.slug)}" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]">
+                  ${["Prototype", "Deployed", "Award Winner"].map((s) => `<option value="${s}" ${p.status === s ? "selected" : ""}>${s}</option>`).join("")}
+                </select>
+                ${
+                  isCommercial
+                    ? `
+                  <input type="number" min="100" step="50" data-proj-price="${escapeHtml(p.slug)}" value="${escapeHtml(price)}" aria-label="Price INR" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]" style="width:5.5rem" />
+                  <input type="number" min="0" data-proj-stock="${escapeHtml(p.slug)}" value="${escapeHtml(stock)}" aria-label="Stock quantity" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]" style="width:4rem" />
+                  <button type="button" data-save-proj="${escapeHtml(p.slug)}" class="inline-flex h-8 cursor-pointer items-center rounded-sm bg-lab px-2.5 text-xs font-medium text-white hover:bg-lab/90">Save Price/Stock</button>
+                `
+                    : ""
+                }
+                <button type="button" data-feature-proj="${escapeHtml(p.slug)}" class="inline-flex h-8 cursor-pointer items-center rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:border-lab/40 hover:text-lab">${isFeatured ? "Featured" : "Set Featured"}</button>
+                <button type="button" data-hide-proj="${escapeHtml(p.slug)}" class="inline-flex h-8 cursor-pointer items-center rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted">${isHidden ? "Restore to Site" : "Hide from Site"}</button>
+                ${
+                  isSubmitted
+                    ? `<button type="button" data-del-proj="${escapeHtml(p.slug)}" class="inline-flex h-8 cursor-pointer items-center rounded-sm border border-destructive/35 bg-destructive/5 px-2.5 text-xs text-destructive hover:bg-muted">Delete Permanently</button>`
+                    : ""
+                }
+              </div>
+            </div>
+          `;
+            })
+            .join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  function renderOpsTab() {
+    return `
+      <div class="grid gap-6 lg:grid-cols-12">
+        <section class="rounded-2xl border border-border bg-card p-6 lg:col-span-6 space-y-4">
+          <h2 class="border-b border-border pb-3 font-heading text-lg font-semibold">All Lab Bench Reservations (${state.bookings.length})</h2>
+          ${
+            state.bookings.length === 0
+              ? `<p class="text-sm text-muted-foreground">No active bench reservations found.</p>`
+              : `<div class="space-y-3">
+                ${state.bookings
+                  .map(
+                    (bk) => `
+                  <div class="rounded-xl border border-border bg-background p-3.5 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="font-heading text-sm font-semibold text-foreground">${escapeHtml(bk.toolName)}</p>
+                        <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(bk.memberName || bk.memberId)} · ${escapeHtml(bk.date)} · ${escapeHtml(bk.slot)}</p>
+                        <p class="mt-1 text-xs text-muted-foreground">${escapeHtml(bk.projectNote || "")}</p>
+                      </div>
+                      <button type="button" data-admin-del-bk="${escapeHtml(bk.id)}" class="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-sm border border-border px-2 text-xs text-muted-foreground hover:text-destructive">Cancel</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <select data-admin-bk-status="${escapeHtml(bk.id)}" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]">
+                        ${["Confirmed", "Waitlisted", "Completed", "Cancelled"].map((s) => `<option value="${s}" ${bk.status === s ? "selected" : ""}>${s}</option>`).join("")}
+                      </select>
+                    </div>
+                  </div>
+                `
+                  )
+                  .join("")}
+              </div>`
+          }
+        </section>
+
+        <section class="rounded-2xl border border-border bg-card p-6 lg:col-span-6 space-y-4">
+          <h2 class="border-b border-border pb-3 font-heading text-lg font-semibold">Commercial Product Orders (${state.orders.length})</h2>
+          ${
+            state.orders.length === 0
+              ? `<p class="text-sm text-muted-foreground">No commercial marketplace orders placed yet.</p>`
+              : `<div class="space-y-3">
+                ${state.orders
+                  .map(
+                    (ord) => `
+                  <div class="rounded-xl border border-border bg-background p-3.5 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="font-mono text-[11px] font-semibold text-lab">${escapeHtml(ord.id)} · ${escapeHtml(ord.sku || "")}</p>
+                        <p class="font-heading text-sm font-semibold text-foreground">${escapeHtml(ord.productTitle)}</p>
+                        <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(ord.buyerName)} (${escapeHtml(ord.buyerEmail)}) · Qty ${escapeHtml(ord.quantity)} · ${escapeHtml(formatPriceInr(ord.totalInr))}</p>
+                      </div>
+                      <button type="button" data-admin-del-ord="${escapeHtml(ord.id)}" class="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-sm border border-border px-2 text-xs text-muted-foreground hover:text-destructive">Cancel</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <select data-admin-ord-status="${escapeHtml(ord.id)}" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]">
+                        ${["Pending", "Confirmed", "Dispatched", "Cancelled"].map((s) => `<option value="${s}" ${ord.status === s ? "selected" : ""}>${s}</option>`).join("")}
+                      </select>
+                    </div>
+                  </div>
+                `
+                  )
+                  .join("")}
+              </div>`
+          }
+        </section>
+      </div>
+    `;
+  }
+
+  function renderSettingsTab(settings) {
+    const bays = Array.isArray(siteConfig.labBays) ? siteConfig.labBays : [];
+    const bayOverrides = settings.labBayStatuses || {};
+
+    return `
+      <div class="grid gap-6 lg:grid-cols-12">
+        <section class="rounded-2xl border border-border bg-card p-6 lg:col-span-7 space-y-5">
+          <div>
+            <h2 class="font-heading text-lg font-semibold">Global Website Controls &amp; Announcement Banner</h2>
+            <p class="mt-1 text-xs text-muted-foreground">Publish site-wide campus announcements and toggle lab intake portals in real time.</p>
+          </div>
+
+          <form id="admin-site-settings-form" class="space-y-4">
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-background p-3 text-xs font-medium">
+              <input id="set-banner-enabled" type="checkbox" ${settings.banner.enabled ? "checked" : ""} class="size-4 accent-lab" />
+              <span>Enable Site-Wide Top Announcement Banner</span>
+            </label>
+
+            <div class="grid gap-3.5 sm:grid-cols-3">
+              <div class="space-y-1">
+                <label for="set-banner-tone" class="block text-xs font-medium">Banner Tone</label>
+                <select id="set-banner-tone" class="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs outline-none">
+                  <option value="info" ${settings.banner.tone !== "warning" ? "selected" : ""}>Lab Notice (Teal)</option>
+                  <option value="warning" ${settings.banner.tone === "warning" ? "selected" : ""}>Important Alert (Copper)</option>
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label for="set-banner-cta" class="block text-xs font-medium">Optional Link Label</label>
+                <input id="set-banner-cta" type="text" maxlength="80" value="${escapeHtml(settings.banner.ctaLabel || "")}" placeholder="e.g. View Products" class="h-9 w-full rounded-md border border-input bg-background px-3 text-xs outline-none" />
+              </div>
+              <div class="space-y-1">
+                <label for="set-banner-href" class="block text-xs font-medium">Optional Link URL</label>
+                <input id="set-banner-href" type="text" maxlength="300" value="${escapeHtml(settings.banner.href || "")}" placeholder="products.html" class="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-xs outline-none" />
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <label for="set-banner-msg" class="block text-xs font-medium">Announcement Message</label>
+              <input id="set-banner-msg" type="text" maxlength="280" value="${escapeHtml(settings.banner.message || "")}" placeholder="e.g. Hardware Expo S6 submissions close Friday 18:00 — verify your student ID first." class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none" />
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-background p-3 text-xs font-medium">
+                <input id="set-sub-open" type="checkbox" ${settings.submissionsOpen !== false ? "checked" : ""} class="size-4 accent-lab" />
+                <span>Allow Project Submissions</span>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-background p-3 text-xs font-medium">
+                <input id="set-book-open" type="checkbox" ${settings.bookingsOpen !== false ? "checked" : ""} class="size-4 accent-lab" />
+                <span>Allow Lab Bench Bookings</span>
+              </label>
+            </div>
+
+            <button type="submit" class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md bg-primary px-5 text-xs font-medium text-primary-foreground hover:bg-lab">
+              ${ICONS.checkCircle("size-4")}
+              <span>Save Website Controls</span>
+            </button>
+          </form>
+        </section>
+
+        <section class="rounded-2xl border border-border bg-card p-6 lg:col-span-5 space-y-4">
+          <div>
+            <h2 class="font-heading text-lg font-semibold">Live Lab Station Status</h2>
+            <p class="mt-1 text-xs text-muted-foreground">Override bay availability shown on the Lab OS console (<code class="font-mono">lab.html</code>).</p>
+          </div>
+          <div class="space-y-2.5">
+            ${bays
+              .map((bay) => {
+                const overrideVal = bayOverrides[bay.code] || "";
+                return `
+              <div class="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2.5">
+                <div class="min-w-0">
+                  <p class="font-mono text-[11px] font-semibold text-lab">${escapeHtml(bay.code)}</p>
+                  <p class="truncate text-xs font-medium text-foreground">${escapeHtml(bay.title)}</p>
+                </div>
+                <select data-bay-status="${escapeHtml(bay.code)}" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]">
+                  <option value="" ${!overrideVal ? "selected" : ""}>Default (${escapeHtml(bay.status)})</option>
+                  <option value="Available" ${overrideVal === "Available" ? "selected" : ""}>Available</option>
+                  <option value="Occupied" ${overrideVal === "Occupied" ? "selected" : ""}>Occupied</option>
+                  <option value="Training Required" ${overrideVal === "Training Required" ? "selected" : ""}>Training Required</option>
+                </select>
+              </div>
+            `;
+              })
+              .join("")}
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  function render() {
+    const user = auth.getUser();
+    if (!user) {
+      renderSignedOutGate();
+      return;
+    }
+    if (!auth.isDeveloperAdmin(user)) {
+      renderAccessDenied(user);
+      return;
+    }
+
+    const myUid = user.uid || user.id;
+    if (state.loadedForUid !== myUid && !state.loading) {
+      loadAdminWorkspace(myUid);
+    }
+
+    const settings = auth.getSiteSettings();
+    const allProjects = auth.getAllProjects({ includeHidden: true });
+
+    const tabDefs = [
+      { id: "overview", label: "Overview" },
+      { id: "reviews", label: `Student ID Reviews (${state.pendingStudents.length})` },
+      { id: "users", label: `Users & Faculty (${state.users.length})` },
+      { id: "projects", label: `Projects & Products (${allProjects.length})` },
+      { id: "ops", label: `Bookings & Orders (${state.bookings.length + state.orders.length})` },
+      { id: "settings", label: "Site Controls" },
+    ];
+
+    let panelHtml = "";
+    if (state.activeTab === "overview") panelHtml = renderOverviewTab(allProjects, settings);
+    else if (state.activeTab === "reviews") panelHtml = renderReviewsTab();
+    else if (state.activeTab === "users") panelHtml = renderUsersTab(user);
+    else if (state.activeTab === "projects") panelHtml = renderProjectsTab(settings);
+    else if (state.activeTab === "ops") panelHtml = renderOpsTab();
+    else panelHtml = renderSettingsTab(settings);
+
+    root.innerHTML = `
+      <section class="mb-6 rounded-2xl border border-border/90 bg-card p-6 sm:p-8">
+        <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded bg-copper-soft px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-copper">Developer Admin Console</span>
+              <span class="rounded bg-lab-soft px-2 py-0.5 font-mono text-[11px] font-medium text-lab">Full Website + Faculty Control</span>
+            </div>
+            <h1 class="mt-2 font-heading text-2xl font-bold text-foreground sm:text-3xl">${escapeHtml(user.name)}</h1>
+            <p class="mt-1 font-mono text-xs text-muted-foreground">${escapeHtml(user.email || "")} · ${state.loading ? "Syncing live records…" : "Live Firestore & local controls ready"}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="profile.html" class="inline-flex h-9 items-center rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">Member Workbench</a>
+            <a href="developers.html" class="inline-flex h-9 items-center rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">Developer Monograph</a>
+          </div>
+        </div>
+      </section>
+
+      ${
+        state.actionMsg
+          ? `<div role="status" class="mb-5 flex items-center justify-between gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 px-4 py-3 text-xs font-medium text-foreground"><span>${escapeHtml(state.actionMsg)}</span><button type="button" id="admin-dismiss-msg" class="cursor-pointer font-mono text-[11px] underline">Dismiss</button></div>`
+          : ""
+      }
+      ${
+        state.errorMsg
+          ? `<div role="alert" class="mb-5 rounded-lg border border-destructive/35 bg-destructive/5 px-4 py-3 text-xs text-destructive">${escapeHtml(state.errorMsg)}</div>`
+          : ""
+      }
+
+      <div role="tablist" aria-label="Developer admin controls" class="mb-6 flex flex-wrap gap-1.5 rounded-xl border border-border bg-secondary/70 p-1">
+        ${tabDefs
+          .map((t) => {
+            const sel = t.id === state.activeTab;
+            return `
+            <button type="button" role="tab" aria-selected="${sel ? "true" : "false"}" data-admin-tab="${t.id}" class="inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3.5 text-xs font-medium transition-colors ${sel ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"}">
+              ${escapeHtml(t.label)}
+            </button>
+          `;
+          })
+          .join("")}
+      </div>
+
+      <div id="admin-tab-panel">${panelHtml}</div>
+    `;
+
+    bindEvents();
+  }
+
+  function bindEvents() {
+    const dismissBtn = document.getElementById("admin-dismiss-msg");
+    if (dismissBtn) {
+      dismissBtn.addEventListener("click", () => {
+        state.actionMsg = "";
+        render();
+      });
+    }
+
+    root.querySelectorAll("[data-admin-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.getAttribute("data-admin-tab") || "overview";
+        try {
+          window.history.replaceState(null, "", `admin.html?tab=${state.activeTab}`);
+        } catch {
+          // Ignore
+        }
+        render();
+      });
+    });
+
+    root.querySelectorAll("[data-admin-jump]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.getAttribute("data-admin-jump") || "overview";
+        render();
+      });
+    });
+
+    const syncAllBtn = document.getElementById("admin-refresh-all");
+    if (syncAllBtn) {
+      syncAllBtn.addEventListener("click", () => {
+        const u = auth.getUser();
+        if (u) loadAdminWorkspace(u.uid || u.id);
+      });
+    }
+
+    const revBtn = document.getElementById("admin-refresh-reviews");
+    if (revBtn) {
+      revBtn.addEventListener("click", () => {
+        const u = auth.getUser();
+        if (u) loadAdminWorkspace(u.uid || u.id);
+      });
+    }
+
+    // Student ID verification decisions (Faculty Parity)
+    root.querySelectorAll("[data-admin-review]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const targetUid = btn.getAttribute("data-admin-review") || "";
+        const decision = btn.getAttribute("data-decision") || "Rejected";
+        const noteEl = document.getElementById(`admin-review-note-${targetUid}`);
+        const res = await auth.reviewStudentIdVerification(targetUid, {
+          decision,
+          note: noteEl ? noteEl.value : "",
+        });
+        if (!res.ok) {
+          state.errorMsg = res.error;
+          render();
+          return;
+        }
+        state.pendingStudents = state.pendingStudents.filter((s) => (s.id || s.uid) !== targetUid);
+        state.actionMsg = `Student ID marked as ${decision}.`;
+        const u = auth.getUser();
+        if (u) loadAdminWorkspace(u.uid || u.id);
+      });
+    });
+
+    // User filters & mutations
+    const userSearchEl = document.getElementById("admin-user-search");
+    if (userSearchEl) {
+      userSearchEl.addEventListener("input", () => {
+        state.userSearch = userSearchEl.value || "";
+        render();
+        const nextInp = document.getElementById("admin-user-search");
+        if (nextInp) {
+          nextInp.focus();
+          nextInp.setSelectionRange(nextInp.value.length, nextInp.value.length);
+        }
+      });
+    }
+    const userFilterEl = document.getElementById("admin-user-filter");
+    if (userFilterEl) {
+      userFilterEl.addEventListener("change", () => {
+        state.userRoleFilter = userFilterEl.value;
+        render();
+      });
+    }
+
+    root.querySelectorAll("[data-user-clearance]").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const uid = sel.getAttribute("data-user-clearance") || "";
+        const res = await auth.adminUpdateUser(uid, { clearanceLevel: sel.value });
+        state.actionMsg = res.ok ? `Clearance updated to ${sel.value}.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        const u = auth.getUser();
+        if (u && res.ok) loadAdminWorkspace(u.uid || u.id);
+        else render();
+      });
+    });
+
+    root.querySelectorAll("[data-user-type]").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const uid = sel.getAttribute("data-user-type") || "";
+        const res = await auth.adminUpdateUser(uid, { accountType: sel.value });
+        state.actionMsg = res.ok ? `Account type updated to ${sel.value}.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        const u = auth.getUser();
+        if (u && res.ok) loadAdminWorkspace(u.uid || u.id);
+        else render();
+      });
+    });
+
+    root.querySelectorAll("[data-toggle-faculty]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const uid = btn.getAttribute("data-toggle-faculty") || "";
+        const nextVal = btn.getAttribute("data-next-val") === "1";
+        const res = await auth.adminUpdateUser(uid, { facultyApproved: nextVal });
+        state.actionMsg = res.ok ? (nextVal ? "Faculty reviewer approved." : "Faculty approval revoked.") : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        const u = auth.getUser();
+        if (u && res.ok) loadAdminWorkspace(u.uid || u.id);
+        else render();
+      });
+    });
+
+    root.querySelectorAll("[data-toggle-dev]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const uid = btn.getAttribute("data-toggle-dev") || "";
+        const nextVal = btn.getAttribute("data-next-val") === "1";
+        const res = await auth.adminUpdateUser(uid, { developerAdmin: nextVal });
+        state.actionMsg = res.ok ? (nextVal ? "Developer Admin role granted." : "Developer Admin role revoked.") : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        const u = auth.getUser();
+        if (u && res.ok) loadAdminWorkspace(u.uid || u.id);
+        else render();
+      });
+    });
+
+    root.querySelectorAll("[data-delete-user]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const uid = btn.getAttribute("data-delete-user") || "";
+        const res = await auth.adminDeleteUser(uid);
+        state.actionMsg = res.ok ? "Member record removed." : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        const u = auth.getUser();
+        if (u && res.ok) loadAdminWorkspace(u.uid || u.id);
+        else render();
+      });
+    });
+
+    // Allowlists
+    const facForm = document.getElementById("admin-add-faculty-form");
+    if (facForm) {
+      facForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const em = document.getElementById("admin-add-faculty-email")?.value || "";
+        const res = await auth.adminModifyAllowlist("faculty", em, "add");
+        state.actionMsg = res.ok ? `Added ${em} to faculty allowlist.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        const u = auth.getUser();
+        if (u && res.ok) loadAdminWorkspace(u.uid || u.id);
+        else render();
+      });
+    }
+    const admForm = document.getElementById("admin-add-admin-form");
+    if (admForm) {
+      admForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const em = document.getElementById("admin-add-admin-email")?.value || "";
+        const res = await auth.adminModifyAllowlist("admin", em, "add");
+        state.actionMsg = res.ok ? `Added ${em} to admin allowlist.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        const u = auth.getUser();
+        if (u && res.ok) loadAdminWorkspace(u.uid || u.id);
+        else render();
+      });
+    }
+    root.querySelectorAll("[data-rm-allowlist]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const listType = btn.getAttribute("data-rm-allowlist");
+        const em = btn.getAttribute("data-allowlist-email") || "";
+        const res = await auth.adminModifyAllowlist(listType, em, "remove");
+        state.actionMsg = res.ok ? `Removed ${em} from allowlist.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        const u = auth.getUser();
+        if (u && res.ok) loadAdminWorkspace(u.uid || u.id);
+        else render();
+      });
+    });
+
+    // Projects control
+    const projSearchEl = document.getElementById("admin-proj-search");
+    if (projSearchEl) {
+      projSearchEl.addEventListener("input", () => {
+        state.projectSearch = projSearchEl.value || "";
+        render();
+        const next = document.getElementById("admin-proj-search");
+        if (next) {
+          next.focus();
+          next.setSelectionRange(next.value.length, next.value.length);
+        }
+      });
+    }
+    const projTypeEl = document.getElementById("admin-proj-type");
+    if (projTypeEl) {
+      projTypeEl.addEventListener("change", () => {
+        state.projectTypeFilter = projTypeEl.value;
+        render();
+      });
+    }
+
+    root.querySelectorAll("[data-proj-type]").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const slug = sel.getAttribute("data-proj-type") || "";
+        const res = await auth.adminUpdateProject(slug, { projectType: sel.value });
+        state.actionMsg = res.ok ? `Updated classification for ${slug}.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        render();
+      });
+    });
+
+    root.querySelectorAll("[data-proj-status]").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const slug = sel.getAttribute("data-proj-status") || "";
+        const res = await auth.adminUpdateProject(slug, { status: sel.value });
+        state.actionMsg = res.ok ? `Status for ${slug} set to ${sel.value}.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        render();
+      });
+    });
+
+    root.querySelectorAll("[data-save-proj]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const slug = btn.getAttribute("data-save-proj") || "";
+        const priceEl = root.querySelector(`[data-proj-price="${CSS && CSS.escape ? CSS.escape(slug) : slug}"]`);
+        const stockEl = root.querySelector(`[data-proj-stock="${CSS && CSS.escape ? CSS.escape(slug) : slug}"]`);
+        const res = await auth.adminUpdateProject(slug, {
+          priceInr: priceEl ? Number(priceEl.value) : undefined,
+          stockCount: stockEl ? Number(stockEl.value) : undefined,
+        });
+        state.actionMsg = res.ok ? `Saved commercial price & inventory for ${slug}.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        render();
+      });
+    });
+
+    root.querySelectorAll("[data-feature-proj]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const slug = btn.getAttribute("data-feature-proj") || "";
+        const res = await auth.updateSiteSettings({ featuredSlug: slug });
+        state.actionMsg = res.ok ? `Homepage Spotlight updated to ${slug}.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        render();
+      });
+    });
+
+    root.querySelectorAll("[data-hide-proj]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const slug = btn.getAttribute("data-hide-proj") || "";
+        const res = await auth.adminToggleHideProject(slug);
+        state.actionMsg = res.ok ? (res.hidden ? `Hidden ${slug} from public gallery.` : `Restored ${slug} to public gallery.`) : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        render();
+      });
+    });
+
+    root.querySelectorAll("[data-del-proj]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const slug = btn.getAttribute("data-del-proj") || "";
+        auth.deleteSubmittedBuild(slug);
+        state.actionMsg = `Deleted submitted project ${slug}.`;
+        render();
+      });
+    });
+
+    // Ops: Bookings & Orders
+    root.querySelectorAll("[data-admin-bk-status]").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const id = sel.getAttribute("data-admin-bk-status") || "";
+        const res = await auth.adminUpdateBookingStatus(id, sel.value);
+        state.actionMsg = res.ok ? `Reservation status updated to ${sel.value}.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        const u = auth.getUser();
+        if (u && res.ok) loadAdminWorkspace(u.uid || u.id);
+        else render();
+      });
+    });
+    root.querySelectorAll("[data-admin-del-bk]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-admin-del-bk") || "";
+        await auth.cancelBenchBooking(id);
+        state.bookings = state.bookings.filter((b) => b.id !== id);
+        state.actionMsg = "Bench reservation cancelled.";
+        render();
+      });
+    });
+    root.querySelectorAll("[data-admin-ord-status]").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const id = sel.getAttribute("data-admin-ord-status") || "";
+        const res = await auth.adminUpdateOrderStatus(id, sel.value);
+        state.actionMsg = res.ok ? `Order ${id} updated to ${sel.value}.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        const u = auth.getUser();
+        if (u && res.ok) loadAdminWorkspace(u.uid || u.id);
+        else render();
+      });
+    });
+    root.querySelectorAll("[data-admin-del-ord]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-admin-del-ord") || "";
+        auth.cancelProductOrder(id);
+        state.orders = state.orders.filter((o) => o.id !== id);
+        state.actionMsg = `Order ${id} cancelled and stock restored.`;
+        render();
+      });
+    });
+
+    // Site settings
+    const settingsForm = document.getElementById("admin-site-settings-form");
+    if (settingsForm) {
+      settingsForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const res = await auth.updateSiteSettings({
+          banner: {
+            enabled: Boolean(document.getElementById("set-banner-enabled")?.checked),
+            tone: document.getElementById("set-banner-tone")?.value || "info",
+            ctaLabel: document.getElementById("set-banner-cta")?.value || "",
+            href: document.getElementById("set-banner-href")?.value || "",
+            message: document.getElementById("set-banner-msg")?.value || "",
+          },
+          submissionsOpen: Boolean(document.getElementById("set-sub-open")?.checked),
+          bookingsOpen: Boolean(document.getElementById("set-book-open")?.checked),
+        });
+        state.actionMsg = res.ok ? "Live website settings saved." : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        render();
+      });
+    }
+
+    root.querySelectorAll("[data-bay-status]").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const code = sel.getAttribute("data-bay-status") || "";
+        const cur = Object.assign({}, auth.getSiteSettings().labBayStatuses || {});
+        if (sel.value) cur[code] = sel.value;
+        else delete cur[code];
+        const res = await auth.updateSiteSettings({ labBayStatuses: cur });
+        state.actionMsg = res.ok ? `Updated ${code} bay status.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        render();
+      });
+    });
+  }
+
+  render();
+})();

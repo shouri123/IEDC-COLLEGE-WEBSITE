@@ -174,18 +174,28 @@
     const savedSlugs = auth.getSavedSlugs();
     const savedProjects = allProjects.filter((p) => savedSlugs.includes(p.slug));
     const submittedBuilds = auth.getSubmittedBuilds();
+    const myUid = user.uid || user.id || "guest-session";
+    const mySubmittedBuilds = submittedBuilds.filter(
+      (b) => !b.authorUid || b.authorUid === myUid || b.authorUid === "guest-session"
+    );
+    const taggedCollaborations = auth.getTaggedProjectsForMember
+      ? auth.getTaggedProjectsForMember(myUid)
+      : [];
+    const savedNotes = auth.getSavedNotes ? auth.getSavedNotes() : {};
     const bookings = auth.getBookings();
     const productOrders = auth.getProductOrders ? auth.getProductOrders() : [];
     const formatPriceInr = (window.IEDC && window.IEDC.formatPriceInr) || ((n) => `₹${Number(n || 0)}`);
     const isFaculty = user.accountType === "faculty";
+    const isAdmin = Boolean(auth.isDeveloperAdmin && auth.isDeveloperAdmin(user));
+    const canReviewIds = isFaculty || isAdmin;
 
-    if (!isFaculty && activeTab === "reviews") {
+    if (!canReviewIds && activeTab === "reviews") {
       activeTab = "overview";
     }
 
     const tabDefs = [
       { id: "overview", label: "Overview" },
-      ...(isFaculty
+      ...(canReviewIds
         ? [
             {
               id: "reviews",
@@ -196,14 +206,14 @@
             },
           ]
         : []),
-      { id: "saved", label: `Saved Builds (${savedProjects.length})` },
-      { id: "submissions", label: `My Submissions (${submittedBuilds.length})` },
+      { id: "saved", label: `Future Builds (${savedProjects.length})` },
+      { id: "submissions", label: `My Submissions (${mySubmittedBuilds.length})` },
       { id: "bookings", label: `Bench Bookings (${bookings.length})` },
       { id: "settings", label: "Profile Settings" },
     ];
 
     if (
-      isFaculty &&
+      canReviewIds &&
       activeTab === "reviews" &&
       !reviewState.loading &&
       reviewState.loadedForUid !== (user.uid || user.id)
@@ -426,7 +436,7 @@
           </section>
         </div>
       `;
-    } else if (activeTab === "reviews" && isFaculty) {
+    } else if (activeTab === "reviews" && canReviewIds) {
       panelHtml = `
         <section class="rounded-2xl border border-border/90 bg-card p-6 sm:p-8">
           <div class="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
@@ -530,37 +540,67 @@
         <section class="rounded-2xl border border-border/90 bg-card p-6">
           <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-heading text-lg font-semibold">Saved Reference Prototypes</h2>
-              <p class="text-xs text-muted-foreground">Builds pinned for schematic, BOM, and architecture reference.</p>
+              <h2 class="font-heading text-lg font-semibold">Saved Projects for Future Builds</h2>
+              <p class="text-xs text-muted-foreground">Peer and cohort builds saved for your upcoming prototypes — jot part modifications, inspect BOMs, or book a lab bench.</p>
             </div>
-            <a href="index.html#works" class="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted">Explore Works Archive</a>
+            <a href="index.html#works" class="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted">Browse Student Builds</a>
           </div>
           ${
             savedProjects.length === 0
-              ? `<p class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No saved builds yet. Use the Save button on any hardware card or case study.</p>`
+              ? `<p class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No builds saved for future work yet. Browse peer prototypes and click <strong>Save</strong> to pin them here.</p>`
               : `<div class="grid gap-4 md:grid-cols-2">
                 ${savedProjects
-                  .map(
-                    (p) => `
+                  .map((p) => {
+                    const authorName =
+                      (p.team && p.team[0] && p.team[0].name) ||
+                      p.authorName ||
+                      "IEDC Team";
+                    const isMine =
+                      p.authorUid &&
+                      (p.authorUid === myUid || p.authorUid === "guest-session");
+                    const currentNote = String(savedNotes[p.slug] || "");
+                    return `
                   <div class="flex flex-col justify-between gap-3 rounded-xl border border-border bg-background p-4">
-                    <div>
-                      <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
-                        <span>${escapeHtml(p.domain)}</span>
-                        <span>${escapeHtml(p.year)}</span>
+                    <div class="space-y-3">
+                      <div class="flex items-start gap-3">
+                        <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="aspect-16/10 shrink-0 overflow-hidden rounded-md border border-border bg-muted" style="width:6rem">
+                          <img src="${escapeHtml(p.coverImage)}" alt="${escapeHtml(p.title)}" class="h-full w-full object-cover" />
+                        </a>
+                        <div class="min-w-0 flex-1">
+                          <div class="flex flex-wrap items-center justify-between gap-1.5 font-mono text-[11px] text-muted-foreground">
+                            <span>${escapeHtml(p.domain)} · ${escapeHtml(p.year)}</span>
+                            <span class="rounded-xs border border-border bg-card px-1.5 py-0.5 text-[10px]">${isMine ? "Your Submission" : "Peer Build"}</span>
+                          </div>
+                          <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="mt-1 block truncate font-heading text-base font-semibold hover:text-lab">${escapeHtml(p.title)}</a>
+                          <p class="font-mono text-[11px] text-muted-foreground">By ${escapeHtml(authorName)} · ${escapeHtml(p.primaryPlatform)}</p>
+                        </div>
                       </div>
-                      <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="mt-1 block font-heading text-base font-semibold hover:text-lab">${escapeHtml(p.title)}</a>
-                      <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">${escapeHtml(p.tagline)}</p>
+                      <p class="line-clamp-2 text-xs text-muted-foreground">${escapeHtml(p.tagline)}</p>
+                      <div class="space-y-1">
+                        <label class="block font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Future Build Plan / Adaptation Note</label>
+                        <div class="flex gap-1.5">
+                          <input
+                            type="text"
+                            maxlength="300"
+                            data-future-note-input="${escapeHtml(p.slug)}"
+                            value="${escapeHtml(currentNote)}"
+                            placeholder="e.g. Reuse power tree + STM32 pinout for semester build…"
+                            class="h-8 min-w-0 flex-1 rounded-sm border border-input bg-card px-2.5 text-xs text-foreground outline-none focus-visible:border-ring"
+                          />
+                          <button type="button" data-save-note-btn="${escapeHtml(p.slug)}" class="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:border-lab/40 hover:text-lab">Save Note</button>
+                        </div>
+                      </div>
                     </div>
-                    <div class="flex items-center justify-between border-t border-border/70 pt-3">
-                      <span class="font-mono text-[11px] text-muted-foreground">${escapeHtml(p.primaryPlatform)}</span>
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+                      <button type="button" data-unsave-slug="${escapeHtml(p.slug)}" class="inline-flex h-7 cursor-pointer items-center rounded-sm border border-border px-2 text-xs text-muted-foreground hover:text-destructive">Remove</button>
                       <div class="flex items-center gap-2">
-                        <button type="button" data-unsave-slug="${escapeHtml(p.slug)}" class="inline-flex h-7 cursor-pointer items-center rounded-sm border border-border px-2 text-xs text-muted-foreground hover:text-destructive">Remove</button>
+                        <a href="lab.html?ref=${encodeURIComponent(p.slug)}#book" class="inline-flex h-7 items-center rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:border-lab/40 hover:text-lab">Reserve Bench</a>
                         <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="inline-flex h-7 items-center rounded-sm bg-lab px-2.5 text-xs font-medium text-white hover:bg-lab/90">Inspect</a>
                       </div>
                     </div>
                   </div>
-                `
-                  )
+                `;
+                  })
                   .join("")}
               </div>`
           }
@@ -575,23 +615,29 @@
           </section>
           <div class="space-y-6 lg:col-span-5">
             <section class="rounded-2xl border border-border/90 bg-card p-6">
-              <h2 class="mb-4 font-heading text-lg font-semibold">Your Published Submissions (${submittedBuilds.length})</h2>
+              <h2 class="mb-4 font-heading text-lg font-semibold">Your Published Submissions (${mySubmittedBuilds.length})</h2>
               ${
-                submittedBuilds.length === 0
-                  ? `<p class="text-sm text-muted-foreground">No custom builds submitted from this browser yet. Use the form on the left to publish one live.</p>`
+                mySubmittedBuilds.length === 0
+                  ? `<p class="text-sm text-muted-foreground">No custom builds submitted under your account yet. Add project details and photos on the left to publish one live.</p>`
                   : `<ul class="space-y-3">
-                    ${submittedBuilds
+                    ${mySubmittedBuilds
                       .map((b) => {
                         const isComm = b.projectType === "commercial";
+                        const photoCount = Array.isArray(b.galleryImages)
+                          ? b.galleryImages.length
+                          : 1;
                         const prodBadge = isComm
                           ? `<span class="mt-1 inline-flex items-center gap-1 rounded-xs border border-lab/30 bg-lab-soft/40 px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">Commercial · ${escapeHtml(formatPriceInr((b.product && b.product.priceInr) || 0))}</span>`
                           : `<span class="mt-1 inline-flex items-center rounded-xs border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">Normal / Academic</span>`;
                         return `
                       <li class="rounded-xl border border-border bg-background p-3.5">
-                        <div class="flex items-start justify-between gap-2">
-                          <div class="min-w-0">
+                        <div class="flex items-start justify-between gap-2.5">
+                          <a href="project.html?slug=${encodeURIComponent(b.slug)}" class="aspect-16/10 shrink-0 overflow-hidden rounded-sm border border-border bg-muted" style="width:4rem">
+                            <img src="${escapeHtml(b.coverImage)}" alt="${escapeHtml(b.title)}" class="h-full w-full object-cover" />
+                          </a>
+                          <div class="min-w-0 flex-1">
                             <a href="project.html?slug=${encodeURIComponent(b.slug)}" class="block truncate font-heading text-sm font-semibold hover:text-lab">${escapeHtml(b.title)}</a>
-                            <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(b.domain)} · ${escapeHtml(b.primaryPlatform)}</p>
+                            <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(b.domain)} · ${escapeHtml(b.primaryPlatform)} · ${photoCount} photo${photoCount === 1 ? "" : "s"}</p>
                             ${prodBadge}
                           </div>
                           <button type="button" data-delete-build="${escapeHtml(b.slug)}" aria-label="Delete ${escapeHtml(b.title)}" class="inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-destructive">${ICONS.trash2("size-3.5")}</button>
@@ -603,6 +649,36 @@
                   </ul>`
               }
             </section>
+            ${
+              taggedCollaborations.length > 0
+                ? `
+            <section class="rounded-2xl border border-border/90 bg-card p-6">
+              <h2 class="mb-4 font-heading text-lg font-semibold">Tagged Collaborations (${taggedCollaborations.length})</h2>
+              <ul class="space-y-3">
+                ${taggedCollaborations
+                  .map((b) => {
+                    const myEntry = (b.team || []).find((m) => m && m.uid === myUid);
+                    return `
+                  <li class="rounded-xl border border-border bg-background p-3.5">
+                    <div class="flex items-start gap-2.5">
+                      <a href="project.html?slug=${encodeURIComponent(b.slug)}" class="aspect-16/10 shrink-0 overflow-hidden rounded-sm border border-border bg-muted" style="width:4rem">
+                        <img src="${escapeHtml(b.coverImage)}" alt="${escapeHtml(b.title)}" class="h-full w-full object-cover" />
+                      </a>
+                      <div class="min-w-0 flex-1">
+                        <a href="project.html?slug=${encodeURIComponent(b.slug)}" class="block truncate font-heading text-sm font-semibold hover:text-lab">${escapeHtml(b.title)}</a>
+                        <p class="font-mono text-[11px] text-muted-foreground">Lead: ${escapeHtml(b.authorName || "Team Lead")} · Your role: ${escapeHtml((myEntry && myEntry.role) || "Co-Builder")}</p>
+                        <span class="mt-1 inline-flex items-center rounded-xs border border-lab/30 bg-lab-soft/45 px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">Tagged Co-Builder</span>
+                      </div>
+                    </div>
+                  </li>
+                `;
+                  })
+                  .join("")}
+              </ul>
+            </section>
+            `
+                : ""
+            }
             <section class="rounded-2xl border border-border/90 bg-card p-6">
               <div class="mb-4 flex items-center justify-between gap-2">
                 <h2 class="font-heading text-lg font-semibold">Product Orders (${productOrders.length})</h2>
@@ -732,6 +808,11 @@
                     : `<span class="rounded bg-lab-soft px-2 py-0.5 font-mono text-[11px] font-medium text-lab">${escapeHtml(user.clearanceLevel)}</span>
                        <span class="rounded px-2 py-0.5 font-mono text-[11px] font-medium ${getIdStatusMeta(user.idVerificationStatus || "Not Submitted").cls}">${escapeHtml(getIdStatusMeta(user.idVerificationStatus || "Not Submitted").label)}</span>`
                 }
+                ${
+                  isAdmin
+                    ? `<span class="rounded bg-copper-soft px-2 py-0.5 font-mono text-[11px] font-medium text-copper">Developer Admin</span>`
+                    : ""
+                }
               </div>
               <p class="mt-1 font-mono text-xs text-muted-foreground">${
                 isFaculty
@@ -743,6 +824,11 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
+            ${
+              isAdmin
+                ? `<a href="admin.html" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-copper/40 bg-copper-soft px-3 text-xs font-medium text-copper hover:bg-card">${ICONS.shieldCheck("size-3.5")}<span>Admin Control Panel</span></a>`
+                : ""
+            }
             <a href="lab.html#book" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">
               ${ICONS.wrench("size-3.5")}
               <span>Lab Bench</span>
@@ -756,12 +842,12 @@
 
         <dl class="mt-6 grid grid-cols-3 gap-4 border-t border-border/70 pt-5 sm:max-w-lg">
           <div>
-            <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Saved</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Future Builds</dt>
             <dd class="mt-0.5 font-heading text-2xl font-bold tabular-nums">${savedProjects.length}</dd>
           </div>
           <div>
             <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Submissions</dt>
-            <dd class="mt-0.5 font-heading text-2xl font-bold tabular-nums">${submittedBuilds.length}</dd>
+            <dd class="mt-0.5 font-heading text-2xl font-bold tabular-nums">${mySubmittedBuilds.length}</dd>
           </div>
           <div>
             <dt class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Bookings</dt>
@@ -829,6 +915,22 @@
         auth.toggleSavedBuild(btn.getAttribute("data-unsave-slug") || "");
         renderHeader(null);
         render();
+      });
+    });
+
+    root.querySelectorAll("[data-save-note-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const slug = btn.getAttribute("data-save-note-btn") || "";
+        const input = root.querySelector(
+          `[data-future-note-input="${CSS && CSS.escape ? CSS.escape(slug) : slug}"]`
+        );
+        if (input && auth.setSavedNote) {
+          auth.setSavedNote(slug, input.value || "");
+          btn.textContent = "Saved";
+          setTimeout(() => {
+            if (btn.isConnected) btn.textContent = "Save Note";
+          }, 1200);
+        }
       });
     });
 
