@@ -185,7 +185,22 @@
             </div>
 
             <div class="flex flex-col gap-4 border-b border-border pb-6">
-              <div id="domain-tabs" role="tablist" aria-label="Filter works by hardware discipline" class="scroll-fade-inline tabs-rail-mobile flex flex-nowrap justify-start gap-1.5 overflow-x-auto pb-1 sm:flex-wrap"></div>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div id="domain-tabs" role="tablist" aria-label="Filter works by hardware discipline" class="scroll-fade-inline tabs-rail-mobile flex flex-nowrap justify-start gap-1.5 overflow-x-auto pb-1 sm:flex-wrap"></div>
+                <div class="flex items-center gap-2">
+                  <select id="type-filter" aria-label="Filter by project classification" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <option value="All">All Classifications</option>
+                    <option value="normal">Normal / Academic</option>
+                    <option value="commercial">Commercial Products</option>
+                  </select>
+                  <a href="products.html" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:border-lab/40 hover:bg-muted">
+                    Marketplace
+                    <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  </a>
+                </div>
+              </div>
 
               <div class="gallery-filter-bar">
                 <div class="gallery-filter-search relative">

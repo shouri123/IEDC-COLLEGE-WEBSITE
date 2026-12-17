@@ -241,7 +241,7 @@
       );
     }
 
-    ["stat-active", "stat-builds", "stat-domains", "lab-instrument-count", "lab-bookings-count", "dev-count", "dev-pages-count", "dev-layers-count"].forEach((id) => {
+    ["stat-active", "stat-builds", "stat-domains", "lab-instrument-count", "lab-bookings-count", "dev-count", "dev-pages-count", "dev-layers-count", "prod-count", "prod-stock-count", "prod-orders-count"].forEach((id) => {
       animateCounter(document.getElementById(id), 2);
     });
 
@@ -249,7 +249,8 @@
     const parallaxTrigger =
       document.getElementById("hero-grid-backdrop") ||
       document.getElementById("lab-grid-backdrop") ||
-      document.getElementById("dev-grid-backdrop");
+      document.getElementById("dev-grid-backdrop") ||
+      document.getElementById("prod-grid-backdrop");
     const parallaxEl = parallaxTrigger
       ? parallaxTrigger.querySelector(".hero-blueprint-parallax")
       : null;
@@ -452,6 +453,13 @@
       y: 12,
       stagger: 0.05,
       duration: 0.42,
+    });
+
+    revealElements("#products-catalog-grid > article", {
+      trigger: "#products-catalog-grid",
+      y: 14,
+      stagger: 0.06,
+      duration: 0.44,
     });
 
     revealElements("#projects-grid > article", {

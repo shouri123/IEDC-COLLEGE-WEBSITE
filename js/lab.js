@@ -1109,10 +1109,15 @@
   ];
 
   const user = window.IEDCAuth ? window.IEDCAuth.getUser() : null;
+  const requestedSubmitType =
+    new URLSearchParams(window.location.search).get("type") === "commercial"
+      ? "commercial"
+      : "normal";
   const wizardDraft = {
+    projectType: requestedSubmitType,
     title: "",
     domain: HARDWARE_DOMAINS[0] || "Robotics",
-    status: "Prototype",
+    status: requestedSubmitType === "commercial" ? "Deployed" : "Prototype",
     year: 2026,
     tagline: "",
     problemStatement: "",
@@ -1125,6 +1130,12 @@
     softwareStack: "",
     keySpecLabel: "Control Loop",
     keySpecValue: "",
+    priceInr: "4500",
+    stockCount: "5",
+    availability: "In Stock",
+    sku: "",
+    leadTime: "Ships in 2–3 days",
+    warranty: "6-month IEDC lab warranty",
     githubUrl: "",
     schematicUrl: "",
     cadUrl: "",
@@ -1218,14 +1229,22 @@
             </div>
             <h3 class="font-heading text-lg font-bold text-foreground">Published “${escapeHtml(publishedResult.title)}”</h3>
             <p class="text-xs leading-relaxed text-muted-foreground">
-              Your dossier is live inside ${escapeHtml(publishedResult.domain)} (${escapeHtml(publishedResult.year)}) and searchable via Quick Find.
+              ${
+                publishedResult.projectType === "commercial" && publishedResult.product
+                  ? `Commercial Product (${escapeHtml(publishedResult.product.sku)}) is now live for buyers at ₹${escapeHtml(publishedResult.product.priceInr)} (${escapeHtml(publishedResult.product.stockCount)} in stock).`
+                  : `Your academic dossier is live inside ${escapeHtml(publishedResult.domain)} (${escapeHtml(publishedResult.year)}) and searchable via Quick Find.`
+              }
             </p>
             <div class="flex flex-wrap gap-2 pt-2">
               <a href="project.html?slug=${encodeURIComponent(publishedResult.slug)}" class="inline-flex h-9 items-center gap-1.5 rounded-md bg-lab px-3.5 text-xs font-medium text-white hover:bg-lab/90">
                 <span>Inspect Dossier</span>
                 ${ICONS.arrowUpRight("size-3.5")}
               </a>
-              <a href="index.html#works" class="inline-flex h-9 items-center rounded-md border border-border bg-card px-3.5 text-xs font-medium hover:bg-muted">Browse Archive</a>
+              ${
+                publishedResult.projectType === "commercial"
+                  ? `<a href="products.html?buy=${encodeURIComponent(publishedResult.slug)}" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-copper/40 bg-copper-soft px-3.5 text-xs font-medium text-copper hover:bg-card">View Product Listing</a>`
+                  : `<a href="index.html#works" class="inline-flex h-9 items-center rounded-md border border-border bg-card px-3.5 text-xs font-medium hover:bg-muted">Browse Archive</a>`
+              }
               <button type="button" id="wizard-new-btn" class="inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-background px-3.5 text-xs font-medium hover:bg-muted">Submit Another Build</button>
             </div>
           </div>
@@ -1239,8 +1258,19 @@
       "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
     let fieldsHtml = "";
+    const isCommercial = wizardDraft.projectType === "commercial";
     if (currentStep === 0) {
       fieldsHtml = `
+        <div class="rounded-lg border border-border bg-background p-3.5 space-y-2">
+          <label for="wiz-project-type" class="block font-mono text-xs font-medium uppercase tracking-wider text-foreground">Classification of Project Type <span class="text-copper">*</span></label>
+          <select id="wiz-project-type" name="projectType" class="${inputCls} font-medium">
+            <option value="normal" ${!isCommercial ? "selected" : ""}>Option 1: Normal Project (Academic Evaluation &amp; Portfolio Archive)</option>
+            <option value="commercial" ${isCommercial ? "selected" : ""}>Option 2: Commercial Project Product (Pricing, Inventory &amp; Marketplace)</option>
+          </select>
+          <p class="text-[0.6875rem] text-muted-foreground">
+            ${isCommercial ? "Routes to Commercial Project Management → Products Section → Live Catalog Listing for buyers." : "Routes to Academic Evaluation & Review → Non-Commercial Portfolio Archive."}
+          </p>
+        </div>
         <div class="space-y-1.5">
           <label for="wiz-title" class="block text-xs font-medium">Project Title <span class="text-copper">*</span></label>
           <input id="wiz-title" name="title" required value="${escapeHtml(wizardDraft.title)}" placeholder="e.g. Vayu-2 Telemetry Gimbal" class="${inputCls}" />
@@ -1323,6 +1353,42 @@
             <input id="wiz-mval" name="keySpecValue" required value="${escapeHtml(wizardDraft.keySpecValue)}" placeholder="e.g. 96.4% efficiency at 120W" class="${inputCls} font-mono" />
           </div>
         </div>
+        ${
+          isCommercial
+            ? `
+          <div class="space-y-3 rounded-lg border border-copper/30 bg-copper-soft/50 p-3.5">
+            <p class="font-mono text-[0.6875rem] font-semibold uppercase tracking-wider text-copper">Commercial Product Specifications, Pricing &amp; Inventory</p>
+            <div class="grid gap-3 sm:grid-cols-3">
+              <div class="space-y-1">
+                <label for="wiz-price" class="block text-xs font-medium">Unit Price (INR) <span class="text-copper">*</span></label>
+                <input id="wiz-price" name="priceInr" type="number" min="100" step="50" value="${escapeHtml(wizardDraft.priceInr)}" class="${inputCls} font-mono bg-card" />
+              </div>
+              <div class="space-y-1">
+                <label for="wiz-stock" class="block text-xs font-medium">Inventory Qty <span class="text-copper">*</span></label>
+                <input id="wiz-stock" name="stockCount" type="number" min="0" value="${escapeHtml(wizardDraft.stockCount)}" class="${inputCls} font-mono bg-card" />
+              </div>
+              <div class="space-y-1">
+                <label for="wiz-avail" class="block text-xs font-medium">Availability</label>
+                <select id="wiz-avail" name="availability" class="${inputCls} bg-card">
+                  <option value="In Stock" ${wizardDraft.availability === "In Stock" ? "selected" : ""}>In Stock</option>
+                  <option value="Made to Order" ${wizardDraft.availability === "Made to Order" ? "selected" : ""}>Made to Order</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div class="space-y-1">
+                <label for="wiz-sku" class="block text-xs font-medium">Product SKU (Optional)</label>
+                <input id="wiz-sku" name="sku" value="${escapeHtml(wizardDraft.sku)}" placeholder="Auto-generated if blank" class="${inputCls} font-mono bg-card" />
+              </div>
+              <div class="space-y-1">
+                <label for="wiz-lead" class="block text-xs font-medium">Lead Time</label>
+                <input id="wiz-lead" name="leadTime" value="${escapeHtml(wizardDraft.leadTime)}" class="${inputCls} bg-card" />
+              </div>
+            </div>
+          </div>
+        `
+            : ""
+        }
       `;
     } else if (currentStep === 3) {
       fieldsHtml = `
@@ -1379,10 +1445,10 @@
           </div>
           <p class="text-muted-foreground">${escapeHtml(wizardDraft.tagline)}</p>
           <dl class="grid grid-cols-2 gap-2 pt-1 font-mono text-[0.6875rem]">
+            <div><dt class="text-muted-foreground">Classification</dt><dd class="${isCommercial ? "text-copper" : "text-foreground"}">${isCommercial ? "Commercial Product Listing" : "Normal / Academic Archive"}</dd></div>
             <div><dt class="text-muted-foreground">Domain</dt><dd class="text-foreground">${escapeHtml(wizardDraft.domain)}</dd></div>
             <div><dt class="text-muted-foreground">Platform</dt><dd class="text-foreground">${escapeHtml(wizardDraft.primaryPlatform)}</dd></div>
-            <div><dt class="text-muted-foreground">Lead &amp; Mentor</dt><dd class="text-foreground">${escapeHtml(wizardDraft.teamLeader || "Builder")} · ${escapeHtml(wizardDraft.mentor)}</dd></div>
-            <div><dt class="text-muted-foreground">${escapeHtml(wizardDraft.keySpecLabel)}</dt><dd class="text-lab">${escapeHtml(wizardDraft.keySpecValue)}</dd></div>
+            <div><dt class="text-muted-foreground">${isCommercial ? "Pricing &amp; Stock" : escapeHtml(wizardDraft.keySpecLabel)}</dt><dd class="text-lab">${isCommercial ? `₹${escapeHtml(wizardDraft.priceInr)} · ${escapeHtml(wizardDraft.stockCount)} units` : escapeHtml(wizardDraft.keySpecValue)}</dd></div>
           </dl>
         </div>
         <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-background p-3 text-xs">
@@ -1535,9 +1601,17 @@
     `;
 
     const wizardForm = document.getElementById("lab-wizard-form");
+    const typeSelect = document.getElementById("wiz-project-type");
     const prevBtn = document.getElementById("wizard-prev-btn");
     const errEl = document.getElementById("wizard-err-banner");
     const newBtn = document.getElementById("wizard-new-btn");
+
+    if (typeSelect && wizardForm) {
+      typeSelect.addEventListener("change", () => {
+        persistCurrentWizardFields(wizardForm);
+        renderToolkitTabs();
+      });
+    }
 
     if (newBtn) {
       newBtn.addEventListener("click", () => {
