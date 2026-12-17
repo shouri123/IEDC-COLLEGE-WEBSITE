@@ -1,5 +1,6 @@
 (function () {
   const STORAGE_KEY = "iedc_lab_workbench_v2";
+  const EMAIL_LINK_STORAGE_KEY = "iedc_email_link_pending_v1";
   const FIREBASE_SDK_VERSION = "13.4.0";
 
   const DOMAIN_COVER_IMAGES = {
@@ -217,9 +218,13 @@
       "auth/invalid-email": "Enter a valid college email address.",
       "auth/popup-closed-by-user": "Sign-in popup was closed before finishing.",
       "auth/unauthorized-domain":
-        "Add this domain to Firebase Console -> Authentication -> Authorized domains.",
+        "Add this domain to Firebase Console -> Authentication -> Settings -> Authorized domains.",
       "auth/operation-not-allowed":
-        "Enable this sign-in provider in Firebase Console -> Authentication -> Sign-in method.",
+        "Enable Email/Password and Email link (passwordless sign-in) in Firebase Console -> Authentication -> Sign-in method.",
+      "auth/invalid-action-code":
+        "This verification link has expired or was already used. Request a fresh email link.",
+      "auth/expired-action-code":
+        "This verification link has expired. Request a fresh email link.",
       "auth/configuration-not-found":
         "Firebase Authentication is not initialized yet. Open Firebase Console -> Authentication -> Get started and enable Email/Password.",
       "permission-denied":
@@ -632,6 +637,9 @@
           db,
           onAuthStateChanged: authMod.onAuthStateChanged,
           signInWithEmailAndPassword: authMod.signInWithEmailAndPassword,
+          sendSignInLinkToEmail: authMod.sendSignInLinkToEmail,
+          isSignInWithEmailLink: authMod.isSignInWithEmailLink,
+          signInWithEmailLink: authMod.signInWithEmailLink,
           createUserWithEmailAndPassword:
             authMod.createUserWithEmailAndPassword,
           signOut: authMod.signOut,
@@ -976,6 +984,408 @@
     return { ok: true, member: match };
   }
 
+  function createLocalMemberRecord(input, emailVerifiedFlag) {
+    const normalized = String(input.email || "").trim().toLowerCase();
+    const accountType = input.accountType === "faculty" ? "faculty" : "student";
+    const cleanIdNumber = String(input.collegeIdNumber || "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 40);
+    const cleanIdImage = String(input.idCardImage || "").trim();
+    const hasIdEvidence =
+      cleanIdNumber.length >= 2 && isValidIdDataUrl(cleanIdImage);
+
+    if (accountType === "faculty") {
+      return {
+        id: "member-" + Date.now().toString(36),
+        accountType: "faculty",
+        name: String(input.name || "").trim(),
+        email: normalized,
+        password: String(input.password || ""),
+        department: String(input.department || "").trim() || "ECE",
+        batchYear: 2024,
+        role: String(input.designation || "").trim() || "Faculty Advisor",
+        designation:
+          String(input.designation || "").trim() || "Faculty Advisor",
+        facultyIdNumber: String(input.facultyIdNumber || "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 40),
+        facultyApproved: false,
+        emailVerified: Boolean(emailVerifiedFlag),
+        focus:
+          String(input.focus || "").trim() ||
+          "Advising student hardware prototypes, safety reviews, and lab equipment clearance.",
+        clearanceLevel: "Orientation Pending",
+        idVerificationStatus: "Not Submitted",
+        joinedAt: new Date().toISOString().slice(0, 10),
+      };
+    }
+
+    return {
+      id: "member-" + Date.now().toString(36),
+      accountType: "student",
+      name: String(input.name || "").trim(),
+      email: normalized,
+      password: String(input.password || ""),
+      department: String(input.department || "").trim() || "ECE",
+      batchYear: Number(input.batchYear) || 2027,
+      role: "Student Builder",
+      emailVerified: Boolean(emailVerifiedFlag),
+      focus:
+        String(input.focus || "").trim() ||
+        "Prototyping embedded systems and custom PCBs in the campus IEDC hardware lab.",
+      clearanceLevel: "Orientation Pending",
+      collegeIdNumber: cleanIdNumber,
+      idCardImage: hasIdEvidence ? cleanIdImage : "",
+      idVerificationStatus: hasIdEvidence ? "Pending Review" : "Not Submitted",
+      idSubmittedAt: hasIdEvidence ? new Date().toISOString() : "",
+      joinedAt: new Date().toISOString().slice(0, 10),
+    };
+  }
+
+  function getPendingEmailLinkState() {
+    try {
+      const raw = window.localStorage.getItem(EMAIL_LINK_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function savePendingEmailLinkState(payload) {
+    try {
+      window.localStorage.setItem(
+        EMAIL_LINK_STORAGE_KEY,
+        JSON.stringify(payload)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function clearPendingEmailLinkState() {
+    try {
+      window.localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function buildEmailLinkContinueUrl(role) {
+    try {
+      const u = new URL(window.location.href);
+      u.search = role === "faculty" ? "?role=faculty" : "";
+      u.hash = "";
+      return u.toString();
+    } catch {
+      return "http://localhost:3000/login.html";
+    }
+  }
+
+  async function isEmailSignInLink(url) {
+    const targetUrl = String(url || window.location.href || "");
+    if (!cloudConfigured) {
+      return targetUrl.includes("demoEmailLink=1");
+    }
+    await readyPromise;
+    if (!fbServices || typeof fbServices.isSignInWithEmailLink !== "function") {
+      return false;
+    }
+    return Boolean(fbServices.isSignInWithEmailLink(fbServices.auth, targetUrl));
+  }
+
+  async function sendEmailSignInLink(options) {
+    const opts = options || {};
+    const normalized = String(opts.email || "").trim().toLowerCase();
+    const role = opts.role === "faculty" ? "faculty" : "student";
+    const mode = opts.mode === "signup" ? "signup" : "signin";
+    const profileInput = opts.profileInput || {};
+
+    if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      return {
+        ok: false,
+        error:
+          role === "faculty"
+            ? "Enter a valid official faculty email address."
+            : "Enter a valid college email address.",
+      };
+    }
+
+    if (role === "faculty") {
+      const domainCheck = validateOfficialFacultyEmail(normalized);
+      if (!domainCheck.ok) {
+        return { ok: false, error: domainCheck.error };
+      }
+    }
+
+    const continueUrl = buildEmailLinkContinueUrl(role);
+
+    if (!cloudConfigured) {
+      if (mode === "signin") {
+        const match = state.members.find(
+          (m) => m.email.toLowerCase() === normalized
+        );
+        if (!match) {
+          return {
+            ok: false,
+            error:
+              "No lab member account matches that email in local preview. Create an account or select a demo pass.",
+          };
+        }
+        if (role === "faculty" && match.accountType !== "faculty") {
+          return {
+            ok: false,
+            error:
+              "This email is registered as a Student Builder account. Switch to the Student tab.",
+          };
+        }
+      } else {
+        const existing = state.members.find(
+          (m) => m.email.toLowerCase() === normalized
+        );
+        if (existing) {
+          return {
+            ok: false,
+            error:
+              "An account with this email is already registered. Switch to Sign In.",
+          };
+        }
+      }
+
+      savePendingEmailLinkState({
+        email: normalized,
+        role,
+        mode,
+        profileInput,
+        sentAt: Date.now(),
+      });
+
+      const sep = continueUrl.includes("?") ? "&" : "?";
+      return {
+        ok: true,
+        isLocalPreview: true,
+        previewLink: `${continueUrl}${sep}demoEmailLink=1`,
+        cooldownMs: 30000,
+      };
+    }
+
+    await readyPromise;
+    if (!fbServices || typeof fbServices.sendSignInLinkToEmail !== "function") {
+      return {
+        ok: false,
+        error: cloudInitError || "Firebase Auth SDK is not ready yet.",
+      };
+    }
+
+    try {
+      await fbServices.sendSignInLinkToEmail(fbServices.auth, normalized, {
+        url: continueUrl,
+        handleCodeInApp: true,
+      });
+
+      savePendingEmailLinkState({
+        email: normalized,
+        role,
+        mode,
+        profileInput,
+        sentAt: Date.now(),
+      });
+
+      return {
+        ok: true,
+        isLocalPreview: false,
+        cooldownMs: 30000,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: formatFirebaseError(
+          err,
+          "Unable to send Firebase sign-in email link."
+        ),
+      };
+    }
+  }
+
+  async function completeEmailSignInLink(options) {
+    const opts = options || {};
+    const pending = getPendingEmailLinkState();
+    const normalized = String(opts.email || (pending && pending.email) || "")
+      .trim()
+      .toLowerCase();
+    const targetUrl = String(opts.url || window.location.href || "");
+    const role =
+      opts.role === "faculty" || (pending && pending.role === "faculty")
+        ? "faculty"
+        : "student";
+    const mode =
+      pending && pending.mode === "signup"
+        ? "signup"
+        : opts.mode === "signup"
+          ? "signup"
+          : "signin";
+
+    if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      return {
+        ok: false,
+        needsEmail: true,
+        error: "Enter the email address where you received the verification link.",
+      };
+    }
+
+    if (role === "faculty") {
+      const domainCheck = validateOfficialFacultyEmail(normalized);
+      if (!domainCheck.ok) {
+        return { ok: false, error: domainCheck.error };
+      }
+    }
+
+    if (!cloudConfigured) {
+      if (
+        !pending ||
+        pending.email !== normalized ||
+        !targetUrl.includes("demoEmailLink=1")
+      ) {
+        return {
+          ok: false,
+          error: "Invalid or expired local verification link.",
+        };
+      }
+
+      clearPendingEmailLinkState();
+
+      if (mode === "signin") {
+        const match = state.members.find(
+          (m) => m.email.toLowerCase() === normalized
+        );
+        if (!match) {
+          return { ok: false, error: "Lab account not found." };
+        }
+        commit((prev) => ({
+          ...prev,
+          activeMemberId: match.id,
+          members: prev.members.map((m) =>
+            m.id === match.id ? Object.assign({}, m, { emailVerified: true }) : m
+          ),
+        }));
+        return {
+          ok: true,
+          member: Object.assign({}, match, { emailVerified: true }),
+        };
+      }
+
+      const newMember = createLocalMemberRecord(
+        Object.assign({}, pending.profileInput || {}, {
+          email: normalized,
+          accountType: role,
+        }),
+        true
+      );
+      commit((prev) => {
+        const nextSaved = Object.assign({}, prev.savedByMember);
+        nextSaved[newMember.id] = (prev.guestSavedSlugs || []).slice();
+        return Object.assign({}, prev, {
+          members: [...prev.members, newMember],
+          activeMemberId: newMember.id,
+          savedByMember: nextSaved,
+          guestSavedSlugs: [],
+        });
+      });
+      return { ok: true, member: newMember };
+    }
+
+    await readyPromise;
+    if (
+      !fbServices ||
+      typeof fbServices.isSignInWithEmailLink !== "function" ||
+      typeof fbServices.signInWithEmailLink !== "function"
+    ) {
+      return {
+        ok: false,
+        error: cloudInitError || "Firebase Auth SDK is not ready yet.",
+      };
+    }
+
+    if (!fbServices.isSignInWithEmailLink(fbServices.auth, targetUrl)) {
+      return {
+        ok: false,
+        error: "This verification link is invalid or already expired.",
+      };
+    }
+
+    try {
+      const cred = await fbServices.signInWithEmailLink(
+        fbServices.auth,
+        normalized,
+        targetUrl
+      );
+
+      const hasMatchingSignup =
+        pending &&
+        pending.mode === "signup" &&
+        pending.email === normalized &&
+        pending.profileInput;
+
+      const profileInput = hasMatchingSignup ? pending.profileInput : {};
+      const displayName = String(profileInput.name || "").trim().slice(0, 100);
+      if (hasMatchingSignup && displayName && cred.user) {
+        try {
+          await fbServices.updateAuthProfile(cred.user, { displayName });
+        } catch {
+          // Non-fatal
+        }
+      }
+
+      const overrides = hasMatchingSignup
+        ? Object.assign({}, profileInput, {
+            accountType: role,
+            email: normalized,
+            name: displayName,
+          })
+        : { accountType: role };
+
+      const profile = await ensureMemberProfileDoc(
+        fbServices,
+        cred.user,
+        overrides
+      );
+
+      if (role === "faculty" && profile.accountType !== "faculty") {
+        await fbServices.signOut(fbServices.auth);
+        clearCloudListeners();
+        cloudUser = null;
+        cloudSavedSlugs = [];
+        cloudBookings = [];
+        notify();
+        return {
+          ok: false,
+          error:
+            "This email is registered as a Student Builder account. Switch to the Student tab to sign in.",
+        };
+      }
+
+      clearPendingEmailLinkState();
+      cloudUser = profile;
+      cloudSavedSlugs = Array.isArray(profile.savedSlugs)
+        ? profile.savedSlugs
+        : [];
+      attachFirestoreSubscriptions(fbServices, cred.user);
+      notify();
+      return { ok: true, member: profile };
+    } catch (err) {
+      return {
+        ok: false,
+        error: formatFirebaseError(
+          err,
+          "Unable to complete Firebase Email Link verification."
+        ),
+      };
+    }
+  }
+
   async function signUp(input) {
     const normalized = String(input.email || "").trim().toLowerCase();
     const accountType = input.accountType === "faculty" ? "faculty" : "student";
@@ -1053,62 +1463,7 @@
       };
     }
 
-    const cleanIdNumber = String(input.collegeIdNumber || "")
-      .trim()
-      .toUpperCase()
-      .slice(0, 40);
-    const cleanIdImage = String(input.idCardImage || "").trim();
-    const hasIdEvidence =
-      cleanIdNumber.length >= 2 && isValidIdDataUrl(cleanIdImage);
-
-    const newMember =
-      accountType === "faculty"
-        ? {
-            id: "member-" + Date.now().toString(36),
-            accountType: "faculty",
-            name: String(input.name || "").trim(),
-            email: normalized,
-            password: String(input.password || ""),
-            department: String(input.department || "").trim() || "ECE",
-            batchYear: 2024,
-            role:
-              String(input.designation || "").trim() || "Faculty Advisor",
-            designation:
-              String(input.designation || "").trim() || "Faculty Advisor",
-            facultyIdNumber: String(input.facultyIdNumber || "")
-              .trim()
-              .toUpperCase()
-              .slice(0, 40),
-            facultyApproved: false,
-            emailVerified: false,
-            focus:
-              String(input.focus || "").trim() ||
-              "Advising student hardware prototypes, safety reviews, and lab equipment clearance.",
-            clearanceLevel: "Orientation Pending",
-            idVerificationStatus: "Not Submitted",
-            joinedAt: new Date().toISOString().slice(0, 10),
-          }
-        : {
-            id: "member-" + Date.now().toString(36),
-            accountType: "student",
-            name: String(input.name || "").trim(),
-            email: normalized,
-            password: String(input.password || ""),
-            department: String(input.department || "").trim() || "ECE",
-            batchYear: Number(input.batchYear) || 2027,
-            role: "Student Builder",
-            focus:
-              String(input.focus || "").trim() ||
-              "Prototyping embedded systems and custom PCBs in the campus IEDC hardware lab.",
-            clearanceLevel: "Orientation Pending",
-            collegeIdNumber: cleanIdNumber,
-            idCardImage: hasIdEvidence ? cleanIdImage : "",
-            idVerificationStatus: hasIdEvidence
-              ? "Pending Review"
-              : "Not Submitted",
-            idSubmittedAt: hasIdEvidence ? new Date().toISOString() : "",
-            joinedAt: new Date().toISOString().slice(0, 10),
-          };
+    const newMember = createLocalMemberRecord(input, false);
 
     commit((prev) => {
       const nextSaved = Object.assign({}, prev.savedByMember);
@@ -1838,6 +2193,11 @@
     getComponentRequests,
     signIn,
     signInWithGoogle,
+    isEmailSignInLink,
+    getPendingEmailLinkState,
+    clearPendingEmailLinkState,
+    sendEmailSignInLink,
+    completeEmailSignInLink,
     sendPasswordReset,
     resendVerificationEmail,
     refreshAuthSession,

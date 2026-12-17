@@ -25,7 +25,7 @@
    * Consumer webmail addresses (Gmail, Yahoo, Outlook, etc.) are always rejected for faculty accounts.
    */
   const FACULTY_CONFIG = {
-    allowedDomains: ["college.edu"],
+    allowedDomains: ["iem.edu.in"],
     allowAcademicTlds: false,
     blockedPublicDomains: [
       "gmail.com",

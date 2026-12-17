@@ -22,6 +22,7 @@
 
   const urlParams = new URLSearchParams(window.location.search);
   let selectedRole = urlParams.get("role") === "faculty" ? "faculty" : "student";
+  let authMethod = urlParams.get("method") === "password" ? "password" : "email_link";
   let showPassword = false;
   let showRecoveryHint = false;
   let formError = "";
@@ -29,6 +30,12 @@
   let isSubmitting = false;
   let isProcessingId = false;
   let idUploadError = "";
+  let cooldownTimerId = 0;
+  const emailLinkState = {
+    step: "entry",
+    resendAvailableAt: 0,
+    previewLink: "",
+  };
   const idCardState = {
     dataUrl: "",
     fileName: "",
@@ -62,7 +69,7 @@
           : "College email address is required.";
       }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-        return "Enter a valid email address (for example, name@college.edu).";
+        return "Enter a valid email address (for example, name@iem.edu.in).";
       }
       if (isFaculty && auth.validateOfficialFacultyEmail) {
         const domainCheck = auth.validateOfficialFacultyEmail(trimmed);
@@ -70,7 +77,7 @@
       }
       return "";
     }
-    if (field === "password") {
+    if (field === "password" && authMethod === "password") {
       if (!val) return "Password is required.";
       if (String(val).length < 6) {
         return "Password must be at least 6 characters long.";
@@ -92,6 +99,23 @@
     return "";
   }
 
+  function resetEmailLinkState() {
+    emailLinkState.step = "entry";
+    emailLinkState.resendAvailableAt = 0;
+    emailLinkState.previewLink = "";
+    if (cooldownTimerId) {
+      window.clearInterval(cooldownTimerId);
+      cooldownTimerId = 0;
+    }
+  }
+
+  function getResendWaitSeconds() {
+    return Math.max(
+      0,
+      Math.ceil((emailLinkState.resendAvailableAt - Date.now()) / 1000)
+    );
+  }
+
   function formatKb(bytes) {
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
@@ -108,6 +132,13 @@
       .map((d) => `@${d}`)
       .join(", ");
     const roleSuffix = isFaculty ? "?role=faculty" : "";
+
+    const isLinkMode = authMethod === "email_link";
+    const isLinkSent = isLinkMode && emailLinkState.step === "sent";
+    const isLinkVerifying = isLinkMode && emailLinkState.step === "verifying";
+    const isLinkConfirmEmail = isLinkMode && emailLinkState.step === "confirm_email";
+    const hideStandardFields = isLinkSent || isLinkVerifying || isLinkConfirmEmail;
+    const resendWait = getResendWaitSeconds();
 
     root.innerHTML = `
       <div class="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-border/80 pb-6">
@@ -187,6 +218,22 @@
               </div>
             </div>
 
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="inline-flex items-center rounded-lg border border-border bg-background p-1" role="group" aria-label="Verification method">
+                <button type="button" id="method-link-btn" aria-pressed="${isLinkMode ? "true" : "false"}" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${isLinkMode ? "bg-lab-soft text-lab" : "text-muted-foreground hover:text-foreground"}">
+                  ${ICONS.mail("size-3.5 shrink-0")}
+                  <span>Email Verification Link</span>
+                </button>
+                <button type="button" id="method-pw-btn" aria-pressed="${!isLinkMode ? "true" : "false"}" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${!isLinkMode ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}">
+                  ${ICONS.keyRound("size-3.5 shrink-0")}
+                  <span>Password</span>
+                </button>
+              </div>
+              <span class="font-mono text-[11px] text-muted-foreground">
+                ${isLinkMode ? "Free Firebase email link" : "Password sign-in"}
+              </span>
+            </div>
+
             ${
               isFaculty
                 ? `
@@ -195,12 +242,12 @@
                 <div>
                   <p class="font-semibold text-foreground">Official Faculty Email Required</p>
                   <p class="mt-0.5 text-muted-foreground">
-                    Use your institutional faculty email (<code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">${escapeHtml(allowedDomainText)}</code>). Personal Gmail/Yahoo addresses are rejected, and a verification link is sent upon registration.
+                    Use your institutional faculty email (<code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">${escapeHtml(allowedDomainText)}</code>). Personal Gmail/Yahoo addresses are rejected, and a Firebase verification link is sent to your inbox.
                   </p>
                 </div>
               </div>
             `
-                : `<p class="text-xs text-muted-foreground">Fields marked <span aria-hidden="true">*</span> are required.</p>`
+                : `<p class="text-xs text-muted-foreground">${isLinkMode ? "Enter your email to receive a secure Firebase verification link. Fields marked * are required." : "Fields marked * are required."}</p>`
             }
           </div>
 
@@ -222,7 +269,7 @@
 
           <form id="auth-form" novalidate class="space-y-5">
             ${
-              isSignUp
+              isSignUp && !hideStandardFields
                 ? `
               <div class="space-y-1.5">
                 <label for="full-name" class="block text-sm font-medium text-foreground">Full Name <span aria-hidden="true" class="text-copper">*</span></label>
@@ -261,21 +308,102 @@
                 : ""
             }
 
-            <div class="space-y-1.5">
-              <label for="email" class="block text-sm font-medium text-foreground">${isFaculty ? "Official Faculty Email" : "College Email"} <span aria-hidden="true" class="text-copper">*</span></label>
-              <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required value="${escapeHtml(draft.email)}" placeholder="${isFaculty ? `faculty@${escapeHtml((facultyCfg.allowedDomains || ["college.edu"])[0])}` : "student@college.edu"}" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
-              <p id="err-email" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
-              <p id="hint-email" class="text-xs text-muted-foreground">
-                ${
-                  isFaculty
-                    ? `Accepted official faculty domains: ${escapeHtml(allowedDomainText)}.`
-                    : isSignUp
-                      ? "Used for bench reservation confirmations and lab peer reviews."
-                      : "Enter your registered campus email or select a demo builder account."
-                }
-              </p>
-            </div>
+            ${
+              isLinkVerifying
+                ? `
+              <div role="status" class="flex items-center gap-3 rounded-xl border border-lab/30 bg-lab-soft/35 p-5 text-sm">
+                ${ICONS.shieldCheck("size-5 shrink-0 text-lab")}
+                <div>
+                  <p class="font-heading font-semibold text-foreground">Verifying your email link…</p>
+                  <p class="mt-0.5 text-xs text-muted-foreground">Completing Firebase Authentication for ${escapeHtml(draft.email || "your account")}.</p>
+                </div>
+              </div>
+            `
+                : isLinkConfirmEmail
+                  ? `
+              <div class="space-y-3 rounded-xl border border-lab/30 bg-lab-soft/35 p-4 sm:p-5">
+                <div>
+                  <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-lab">Confirm Email Address</p>
+                  <p class="mt-1 text-sm font-semibold text-foreground">Finish signing in from this device</p>
+                  <p class="mt-0.5 text-xs text-muted-foreground">
+                    Because this link was opened in a different browser or session, re-enter the email address where you received the link to complete verification.
+                  </p>
+                </div>
+                <div class="space-y-1.5">
+                  <label for="email" class="block text-sm font-medium text-foreground">${isFaculty ? "Official Faculty Email" : "College Email"} <span aria-hidden="true" class="text-copper">*</span></label>
+                  <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required value="${escapeHtml(draft.email)}" placeholder="${isFaculty ? `faculty@${escapeHtml((facultyCfg.allowedDomains || ["college.edu"])[0])}` : "student@college.edu"}" class="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                  <p id="err-email" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+                </div>
+              </div>
+            `
+                  : isLinkSent
+                    ? `
+              <div class="space-y-4 rounded-xl border border-lab/30 bg-lab-soft/35 p-4 sm:p-5">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-lab">Verification Link Sent</p>
+                    <p class="mt-1 text-sm font-semibold text-foreground">
+                      Check <span class="font-mono text-lab">${escapeHtml(draft.email)}</span>
+                    </p>
+                    <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      Open the email from Firebase Authentication and click the verification link to ${isSignUp ? "verify your email and create your workbench profile" : "sign in directly to your workbench"}.
+                    </p>
+                  </div>
+                  <button type="button" id="link-change-email-btn" class="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:border-lab/40 hover:text-lab">
+                    Change Email
+                  </button>
+                </div>
 
+                ${
+                  emailLinkState.previewLink
+                    ? `
+                  <div role="status" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-copper/30 bg-copper-soft px-3 py-2.5 text-xs">
+                    <span class="font-medium text-foreground">Local preview mode (Firebase disabled):</span>
+                    <a href="${escapeHtml(emailLinkState.previewLink)}" class="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 font-medium text-primary-foreground hover:bg-lab">
+                      <span>Simulate Clicking Email Link</span>
+                      ${ICONS.arrowRight("size-3.5")}
+                    </a>
+                  </div>
+                `
+                    : ""
+                }
+
+                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs">
+                  <span class="text-muted-foreground">Didn&rsquo;t receive it? Check spam or resend.</span>
+                  <button
+                    type="button"
+                    id="link-resend-btn"
+                    ${resendWait > 0 || isSubmitting ? "disabled" : ""}
+                    class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-3 font-mono text-xs font-medium text-lab transition-colors hover:border-lab/40 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    ${resendWait > 0 ? `Resend in ${resendWait}s` : "Resend Email Link"}
+                  </button>
+                </div>
+              </div>
+            `
+                    : `
+              <div class="space-y-1.5">
+                <label for="email" class="block text-sm font-medium text-foreground">${isFaculty ? "Official Faculty Email" : "College Email"} <span aria-hidden="true" class="text-copper">*</span></label>
+                <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required value="${escapeHtml(draft.email)}" placeholder="${isFaculty ? `faculty@${escapeHtml((facultyCfg.allowedDomains || ["college.edu"])[0])}` : "student@college.edu"}" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                <p id="err-email" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+                <p id="hint-email" class="text-xs text-muted-foreground">
+                  ${
+                    isFaculty
+                      ? `Accepted official faculty domains: ${escapeHtml(allowedDomainText)}.`
+                      : isLinkMode
+                        ? "We will send a free Firebase sign-in & verification link to this email."
+                        : isSignUp
+                          ? "Used for bench reservation confirmations and lab peer reviews."
+                          : "Enter your registered campus email or select a demo builder account."
+                  }
+                </p>
+              </div>
+            `
+            }
+
+            ${
+              !isLinkMode
+                ? `
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <label for="password" class="block text-sm font-medium text-foreground">Password <span aria-hidden="true" class="text-copper">*</span></label>
@@ -332,9 +460,12 @@
                   : ""
               }
             </div>
+            `
+                : ""
+            }
 
             ${
-              isSignUp
+              isSignUp && !hideStandardFields
                 ? `
               <div class="space-y-1.5">
                 <label for="hardware-focus" class="block text-sm font-medium text-foreground">
@@ -396,14 +527,29 @@
                 : ""
             }
 
+            ${
+              !isLinkSent && !isLinkVerifying
+                ? `
             <div class="space-y-2.5 pt-2">
               <button type="submit" ${isSubmitting ? "disabled" : ""} class="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab disabled:opacity-60">
                 ${
                   isSubmitting
-                    ? `<span>${isSignUp ? "Creating Account…" : "Signing In…"}</span>`
-                    : isSignUp
-                      ? `<span>${isFaculty ? "Create Faculty Account &amp; Verify Email" : "Create Account &amp; Open Workbench"}</span>`
-                      : `<span>${isFaculty ? "Sign In with Official Faculty Email" : "Sign In to Lab Workbench"}</span>${ICONS.arrowRight("size-4")}`
+                    ? `<span>${
+                        isLinkMode
+                          ? isLinkConfirmEmail
+                            ? "Completing Verification…"
+                            : "Sending Verification Link…"
+                          : isSignUp
+                            ? "Creating Account…"
+                            : "Signing In…"
+                      }</span>`
+                    : isLinkMode
+                      ? isLinkConfirmEmail
+                        ? `<span>Complete Verification &amp; Sign In</span>${ICONS.arrowRight("size-4")}`
+                        : `<span>${isFaculty ? "Send Faculty Verification Link" : "Send Verification Email Link"}</span>${ICONS.arrowRight("size-4")}`
+                      : isSignUp
+                        ? `<span>${isFaculty ? "Create Faculty Account &amp; Verify Email" : "Create Account &amp; Open Workbench"}</span>`
+                        : `<span>${isFaculty ? "Sign In with Official Faculty Email" : "Sign In to Lab Workbench"}</span>${ICONS.arrowRight("size-4")}`
                 }
               </button>
               ${
@@ -417,14 +563,22 @@
                   : ""
               }
             </div>
+            `
+                : ""
+            }
           </form>
 
-          <div class="mt-6 border-t border-border/70 pt-5 text-xs text-muted-foreground">
-            ${
-              isSignUp
-                ? `Already registered in the IEDC lab? <a href="login.html${roleSuffix}" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Sign in here</a>.`
-                : `New ${isFaculty ? "faculty mentor" : "student builder"} joining the lab? <a href="signup.html${roleSuffix}" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Create a ${isFaculty ? "faculty" : "lab"} account</a>.`
-            }
+          <div class="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-5 text-xs text-muted-foreground">
+            <span>
+              ${
+                isSignUp
+                  ? `Already registered in the IEDC lab? <a href="login.html${roleSuffix}" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Sign in here</a>.`
+                  : `New ${isFaculty ? "faculty mentor" : "student builder"} joining the lab? <a href="signup.html${roleSuffix}" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Create a ${isFaculty ? "faculty" : "lab"} account</a>.`
+              }
+            </span>
+            <a href="verify-otp.html${draft.email ? `?target=${encodeURIComponent(draft.email)}` : ""}" class="font-mono text-[11px] font-medium text-lab underline underline-offset-4 hover:text-foreground">
+              6-Digit OTP UI &rarr;
+            </a>
           </div>
         </section>
 
@@ -510,10 +664,29 @@
 
     const roleStudentBtn = document.getElementById("role-student-btn");
     const roleFacultyBtn = document.getElementById("role-faculty-btn");
+    const methodLinkBtn = document.getElementById("method-link-btn");
+    const methodPwBtn = document.getElementById("method-pw-btn");
+
+    function syncDraftInputs() {
+      const formNode = document.getElementById("auth-form");
+      if (!formNode) return;
+      const fd = new FormData(formNode);
+      if (fd.has("fullName")) draft.name = String(fd.get("fullName") || "");
+      if (fd.has("email")) draft.email = String(fd.get("email") || "");
+      if (fd.has("department")) draft.department = String(fd.get("department") || "ECE");
+      if (fd.has("batchYear")) draft.batchYear = String(fd.get("batchYear") || "2027");
+      if (fd.has("focus")) draft.focus = String(fd.get("focus") || "");
+      if (fd.has("collegeIdNumber")) draft.collegeIdNumber = String(fd.get("collegeIdNumber") || "");
+      if (fd.has("designation")) draft.designation = String(fd.get("designation") || "Faculty Advisor");
+      if (fd.has("facultyIdNumber")) draft.facultyIdNumber = String(fd.get("facultyIdNumber") || "");
+    }
+
     function switchRole(nextRole) {
       if (selectedRole === nextRole) return;
+      syncDraftInputs();
       selectedRole = nextRole;
       formError = "";
+      resetEmailLinkState();
       try {
         const nextUrl =
           nextRole === "faculty"
@@ -525,8 +698,20 @@
       }
       render();
     }
+
+    function switchMethod(nextMethod) {
+      if (authMethod === nextMethod) return;
+      syncDraftInputs();
+      authMethod = nextMethod;
+      formError = "";
+      resetEmailLinkState();
+      render();
+    }
+
     if (roleStudentBtn) roleStudentBtn.addEventListener("click", () => switchRole("student"));
     if (roleFacultyBtn) roleFacultyBtn.addEventListener("click", () => switchRole("faculty"));
+    if (methodLinkBtn) methodLinkBtn.addEventListener("click", () => switchMethod("email_link"));
+    if (methodPwBtn) methodPwBtn.addEventListener("click", () => switchMethod("password"));
 
     const signOutBtn = document.getElementById("auth-signout-btn");
     if (signOutBtn) {
@@ -755,15 +940,128 @@
       });
     }
 
-    if (isSignUp && !isFaculty && idUploadRegion) {
+    if (isSignUp && !isFaculty && !hideStandardFields && idUploadRegion) {
       renderIdUploadBox();
+    }
+
+    function startResendCooldownTimer() {
+      if (cooldownTimerId) {
+        window.clearInterval(cooldownTimerId);
+        cooldownTimerId = 0;
+      }
+      const resendBtn = document.getElementById("link-resend-btn");
+      if (!resendBtn) return;
+
+      const updateBtn = () => {
+        const wait = getResendWaitSeconds();
+        if (wait > 0) {
+          resendBtn.disabled = true;
+          resendBtn.textContent = `Resend in ${wait}s`;
+        } else {
+          resendBtn.disabled = isSubmitting;
+          resendBtn.textContent = "Resend Email Link";
+          if (cooldownTimerId) {
+            window.clearInterval(cooldownTimerId);
+            cooldownTimerId = 0;
+          }
+        }
+      };
+
+      updateBtn();
+      if (getResendWaitSeconds() > 0) {
+        cooldownTimerId = window.setInterval(updateBtn, 1000);
+      }
+    }
+
+    if (isLinkSent) {
+      startResendCooldownTimer();
+      const changeEmailBtn = document.getElementById("link-change-email-btn");
+      if (changeEmailBtn) {
+        changeEmailBtn.addEventListener("click", () => {
+          formError = "";
+          resetEmailLinkState();
+          render();
+        });
+      }
+
+      const resendBtn = document.getElementById("link-resend-btn");
+      if (resendBtn) {
+        resendBtn.addEventListener("click", async () => {
+          if (isSubmitting || getResendWaitSeconds() > 0) return;
+          formError = "";
+          isSubmitting = true;
+          render();
+
+          const res = await auth.sendEmailSignInLink({
+            email: draft.email,
+            role: selectedRole,
+            mode,
+            profileInput: {
+              accountType: selectedRole,
+              name: draft.name,
+              email: draft.email,
+              department: draft.department,
+              batchYear:
+                selectedRole === "faculty" ? 2024 : Number(draft.batchYear),
+              designation: draft.designation,
+              facultyIdNumber: draft.facultyIdNumber,
+              focus: draft.focus,
+              collegeIdNumber: draft.collegeIdNumber,
+              idCardImage: idCardState.dataUrl,
+            },
+          });
+          isSubmitting = false;
+
+          if (!res.ok) {
+            formError = res.error;
+            render();
+            return;
+          }
+
+          emailLinkState.resendAvailableAt =
+            Date.now() + (res.cooldownMs || 30000);
+          emailLinkState.previewLink = res.previewLink || "";
+          render();
+        });
+      }
     }
 
     if (formEl) {
       formEl.addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (isSubmitting || isProcessingId) return;
+        if (isSubmitting || isProcessingId || isLinkSent || isLinkVerifying) return;
         formError = "";
+
+        if (isLinkConfirmEmail) {
+          const emailErr = validateField("email", emailEl && emailEl.value);
+          showFieldError("err-email", emailEl, emailErr);
+          if (emailErr && emailEl) {
+            if (liveStatus) liveStatus.textContent = emailErr;
+            emailEl.focus();
+            return;
+          }
+          draft.email = String(emailEl ? emailEl.value : "").trim();
+          isSubmitting = true;
+          render();
+
+          const res = await auth.completeEmailSignInLink({
+            email: draft.email,
+            role: selectedRole,
+            mode,
+            url: window.location.href,
+          });
+          isSubmitting = false;
+
+          if (!res.ok) {
+            formError = res.error;
+            render();
+            return;
+          }
+
+          window.location.href = "profile.html";
+          return;
+        }
+
         const nameErr = isSignUp ? validateField("name", nameEl && nameEl.value) : "";
         const collegeIdErr =
           isSignUp && !isFaculty
@@ -778,7 +1076,9 @@
             ? idUploadError || "Upload a clear photo of your college ID card."
             : "";
         const emailErr = validateField("email", emailEl && emailEl.value);
-        const pwErr = validateField("password", pwInput && pwInput.value);
+        const pwErr = !isLinkMode
+          ? validateField("password", pwInput && pwInput.value)
+          : "";
 
         if (isSignUp) {
           showFieldError("err-name", nameEl, nameErr);
@@ -790,7 +1090,9 @@
           }
         }
         showFieldError("err-email", emailEl, emailErr);
-        showFieldError("err-password", pwInput, pwErr);
+        if (!isLinkMode) {
+          showFieldError("err-password", pwInput, pwErr);
+        }
 
         if (nameErr && nameEl) {
           if (liveStatus) liveStatus.textContent = nameErr;
@@ -802,7 +1104,7 @@
           emailEl.focus();
           return;
         }
-        if (pwErr && pwInput) {
+        if (!isLinkMode && pwErr && pwInput) {
           if (liveStatus) liveStatus.textContent = pwErr;
           pwInput.focus();
           return;
@@ -824,15 +1126,47 @@
           return;
         }
 
+        syncDraftInputs();
+
+        if (isLinkMode) {
+          isSubmitting = true;
+          render();
+
+          const sendRes = await auth.sendEmailSignInLink({
+            email: draft.email,
+            role: selectedRole,
+            mode,
+            profileInput: {
+              accountType: selectedRole,
+              name: draft.name,
+              email: draft.email,
+              department: draft.department,
+              batchYear:
+                selectedRole === "faculty" ? 2024 : Number(draft.batchYear),
+              designation: draft.designation,
+              facultyIdNumber: draft.facultyIdNumber,
+              focus: draft.focus,
+              collegeIdNumber: draft.collegeIdNumber,
+              idCardImage: idCardState.dataUrl,
+            },
+          });
+          isSubmitting = false;
+
+          if (!sendRes.ok) {
+            formError = sendRes.error;
+            render();
+            return;
+          }
+
+          emailLinkState.step = "sent";
+          emailLinkState.resendAvailableAt =
+            Date.now() + (sendRes.cooldownMs || 30000);
+          emailLinkState.previewLink = sendRes.previewLink || "";
+          render();
+          return;
+        }
+
         const fd = new FormData(formEl);
-        draft.name = String(fd.get("fullName") || "");
-        draft.email = String(fd.get("email") || "");
-        draft.department = String(fd.get("department") || "ECE");
-        draft.batchYear = String(fd.get("batchYear") || "2027");
-        draft.focus = String(fd.get("focus") || "");
-        draft.collegeIdNumber = String(fd.get("collegeIdNumber") || "");
-        draft.designation = String(fd.get("designation") || "Faculty Advisor");
-        draft.facultyIdNumber = String(fd.get("facultyIdNumber") || "");
         const submitPayload = isSignUp
           ? {
               accountType: selectedRole,
@@ -871,10 +1205,70 @@
     }
   }
 
+  async function handleIncomingEmailLink() {
+    if (typeof auth.isEmailSignInLink !== "function") return;
+    const incoming = await auth.isEmailSignInLink(window.location.href);
+    if (!incoming) return;
+
+    authMethod = "email_link";
+    const pending = auth.getPendingEmailLinkState
+      ? auth.getPendingEmailLinkState()
+      : null;
+
+    if (pending && pending.role === "faculty") {
+      selectedRole = "faculty";
+    }
+
+    if (!pending || !pending.email) {
+      emailLinkState.step = "confirm_email";
+      render();
+      return;
+    }
+
+    draft.email = pending.email;
+    emailLinkState.step = "verifying";
+    isSubmitting = true;
+    render();
+
+    const res = await auth.completeEmailSignInLink({
+      email: pending.email,
+      role: selectedRole,
+      mode: pending.mode || mode,
+      url: window.location.href,
+    });
+    isSubmitting = false;
+
+    if (res.ok) {
+      window.location.href = "profile.html";
+      return;
+    }
+
+    if (res.needsEmail) {
+      emailLinkState.step = "confirm_email";
+      formError = res.error;
+      render();
+      return;
+    }
+
+    emailLinkState.step = "entry";
+    formError = res.error;
+    try {
+      const cleanUrl =
+        selectedRole === "faculty"
+          ? `${window.location.pathname}?role=faculty`
+          : window.location.pathname;
+      window.history.replaceState(null, "", cleanUrl);
+    } catch {
+      // Ignore
+    }
+    render();
+  }
+
   auth.subscribe(() => {
     renderHeader(null);
-    if (!isSubmitting) render();
+    if (!isSubmitting && emailLinkState.step !== "verifying") render();
   });
 
   render();
+  handleIncomingEmailLink();
 })();

@@ -449,6 +449,13 @@
       href: "login.html",
       kind: "route",
     },
+    {
+      id: "dest-otp-verify",
+      label: "6-Digit OTP Verification",
+      description: "Interactive 3+3 pill verification flow for student & faculty access",
+      href: "verify-otp.html",
+      kind: "route",
+    },
   ];
 
   function ensureCommandDialog() {
