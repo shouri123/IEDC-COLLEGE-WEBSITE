@@ -219,6 +219,8 @@
       "auth/popup-closed-by-user": "Sign-in popup was closed before finishing.",
       "auth/unauthorized-domain":
         "Add this domain to Firebase Console -> Authentication -> Settings -> Authorized domains.",
+      "auth/unauthorized-continue-uri":
+        `Domain "${(typeof window !== "undefined" && window.location && window.location.hostname) || "this host"}" is not in Firebase Authorized domains. Add it in Firebase Console -> Authentication -> Settings -> Authorised domains (or open via http://localhost:3000 instead of 127.0.0.1).`,
       "auth/operation-not-allowed":
         "Enable Email/Password and Email link (passwordless sign-in) in Firebase Console -> Authentication -> Sign-in method.",
       "auth/invalid-action-code":
