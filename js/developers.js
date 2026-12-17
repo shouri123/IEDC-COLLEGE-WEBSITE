@@ -270,7 +270,7 @@
         const mediaBlock = `
           <div class="lg:col-span-5 ${isReversed ? "lg:order-2" : ""} flex items-start gap-4 sm:gap-6">
             <span aria-hidden="true" class="chapter-num font-heading text-5xl leading-none font-bold tabular-nums select-none sm:text-6xl ${numCls}">0${idx + 1}</span>
-            <div class="chapter-visual group/card relative flex-1 overflow-hidden rounded-xl border border-border bg-background shadow-2xs">
+            <div class="chapter-visual studio-surface-card group/card relative flex-1 overflow-hidden rounded-xl border border-border bg-background">
               <div class="relative aspect-16/10 overflow-hidden bg-muted">
                 <img
                   src="${escapeHtml(plateImg)}"
@@ -381,8 +381,17 @@
       pressedOutside = isOutside(e);
     });
     dossierDialog.addEventListener("pointerup", (e) => {
-      if (pressedOutside && isOutside(e)) dossierDialog.close();
+      if (pressedOutside && isOutside(e)) {
+        if (window.IEDCMotion?.closeDialog) window.IEDCMotion.closeDialog(dossierDialog);
+        else dossierDialog.close();
+      }
     });
+  }
+
+  function closeDossierModal() {
+    if (!dossierDialog) return;
+    if (window.IEDCMotion?.closeDialog) window.IEDCMotion.closeDialog(dossierDialog);
+    else dossierDialog.close();
   }
 
   function openDossier(devCode) {
@@ -424,7 +433,7 @@
       btn.addEventListener("click", () => {
         const lid = btn.getAttribute("data-modal-layer");
         const layerIdx = architectureLayers.findIndex((l) => l.id === lid);
-        dossierDialog.close();
+        closeDossierModal();
         if (layerIdx >= 0) selectArchLayer(layerIdx);
         document.getElementById("anatomy")?.scrollIntoView({
           behavior: window.IEDCMotion?.isReducedMotion() ? "auto" : "smooth",
@@ -441,7 +450,7 @@
   }
 
   if (closeModalBtn && dossierDialog) {
-    closeModalBtn.addEventListener("click", () => dossierDialog.close());
+    closeModalBtn.addEventListener("click", closeDossierModal);
   }
   if (modalArchLink && dossierDialog) {
     modalArchLink.addEventListener("click", () => {
@@ -451,7 +460,7 @@
         );
         if (lIdx >= 0) selectArchLayer(lIdx);
       }
-      dossierDialog.close();
+      closeDossierModal();
     });
   }
   if (modalCopyEmailBtn) {

@@ -66,13 +66,13 @@
               <div class="flex flex-wrap items-center gap-3 lg:col-span-5 lg:justify-end">
                 <a
                   href="#anatomy"
-                  class="hero-cta-btn inline-flex h-10 items-center gap-2 rounded-md border border-primary bg-primary px-4.5 font-mono text-xs font-medium text-primary-foreground shadow-2xs transition-colors hover:border-lab hover:bg-lab"
+                  class="hero-cta-btn inline-flex min-h-10 items-center gap-2 rounded-md border border-primary bg-primary px-4.5 py-2 font-mono text-xs font-medium text-primary-foreground shadow-2xs transition-colors hover:border-lab hover:bg-lab"
                 >
                   <span>[ EXPLORE THE BLUEPRINT &nearr; ]</span>
                 </a>
                 <a
                   href="#people"
-                  class="hero-cta-btn inline-flex h-10 items-center rounded-md border border-border bg-card px-4 font-mono text-xs font-medium text-foreground shadow-2xs transition-colors hover:border-lab/45 hover:text-lab"
+                  class="hero-cta-btn inline-flex min-h-10 items-center rounded-md border border-border bg-card px-4 py-2 font-mono text-xs font-medium text-foreground shadow-2xs transition-colors hover:border-lab/45 hover:text-lab"
                 >
                   <span>MEET THE TEAM &darr;</span>
                 </a>
@@ -81,7 +81,7 @@
           </div>
 
           <!-- Interactive Engineering Constellation SVG -->
-          <div id="constellation-frame" class="flex flex-col gap-5 rounded-xl border border-border bg-card px-4 py-6 shadow-xs sm:px-6 lg:p-8">
+          <div id="constellation-frame" class="studio-surface-card studio-crosshair flex flex-col gap-5 rounded-xl border border-border bg-card px-4 py-6 sm:px-6 lg:p-8">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <span class="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
                 FIG 0.1 — INTERACTIVE SYSTEM CONSTELLATION (CLICK OR HOVER ANY NODE)
@@ -213,7 +213,7 @@
             </h2>
           </div>
 
-          <div class="flex flex-col gap-6 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-7">
+          <div class="studio-surface-card studio-crosshair flex flex-col gap-6 rounded-xl border border-border bg-card p-5 sm:p-7">
             <div class="relative">
               <div aria-hidden="true" class="pointer-events-none absolute top-5 right-10 left-10 hidden h-0.5 overflow-hidden bg-border md:block">
                 <div id="arch-progress-bar" class="h-full w-full origin-left bg-lab" style="transform: scaleX(0.2)"></div>
@@ -230,7 +230,7 @@
                 <h3 id="arch-title" class="font-heading text-xl font-bold text-foreground">01 — Studio Showcase &amp; Design System</h3>
                 <p id="arch-desc" class="text-[0.985rem] leading-relaxed text-pretty text-muted-foreground"></p>
                 <div class="pt-1">
-                  <a id="arch-page-link" href="index.html" class="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border bg-background px-3 font-mono text-xs font-medium text-lab transition-colors hover:border-lab hover:bg-lab hover:text-white">
+                  <a id="arch-page-link" href="index.html" class="inline-flex min-h-8 items-center gap-1.5 rounded-sm border border-border bg-background px-3 py-1.5 font-mono text-xs font-medium text-lab transition-colors hover:border-lab hover:bg-lab hover:text-white">
                     <span>Open Module Page</span>
                     <span>&nearr;</span>
                   </a>
@@ -265,7 +265,7 @@
           <div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
             <div id="dna-buttons-mount" class="flex flex-wrap content-start gap-2.5 lg:col-span-7"></div>
 
-            <div id="dna-readout-card" class="flex flex-col justify-between gap-5 rounded-xl border border-border bg-background p-6 lg:col-span-5">
+            <div id="dna-readout-card" class="studio-surface-card studio-crosshair flex flex-col justify-between gap-5 rounded-xl border border-border bg-background p-6 lg:col-span-5">
               <div class="flex flex-col gap-2">
                 <span id="dna-layer" class="font-mono text-[0.6875rem] font-semibold uppercase tracking-wider text-lab"></span>
                 <h3 id="dna-name" class="font-heading text-2xl font-bold text-foreground"></h3>
@@ -315,7 +315,7 @@
             </div>
 
             <div id="story-steps-mount" class="flex flex-col gap-6 pl-6 sm:pl-8">
-              <article data-story-idx="0" data-story-img="images/projects/autonomous-warehouse-rover.jpg" data-story-label="STAGE 01 — THE IDEA" class="story-step is-active cursor-pointer rounded-xl border border-border bg-card p-5 transition-colors">
+              <article data-story-idx="0" data-story-img="images/projects/autonomous-warehouse-rover.jpg" data-story-label="STAGE 01 — THE IDEA" class="story-step studio-surface-card is-active cursor-pointer rounded-xl border border-border bg-card p-5 transition-colors">
                 <span class="font-mono text-[0.6875rem] font-semibold text-lab">01 — THE IDEA</span>
                 <h3 class="mt-1 font-heading text-lg font-bold text-foreground">Documenting Student Hardware</h3>
                 <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">
@@ -323,7 +323,7 @@
                 </p>
               </article>
 
-              <article data-story-idx="1" data-story-img="images/projects/stm32-cnc-pcb-mill.jpg" data-story-label="STAGE 02 — DESIGN EXPLORATION" class="story-step cursor-pointer rounded-xl border border-border bg-card p-5 transition-colors">
+              <article data-story-idx="1" data-story-img="images/projects/stm32-cnc-pcb-mill.jpg" data-story-label="STAGE 02 — DESIGN EXPLORATION" class="story-step studio-surface-card cursor-pointer rounded-xl border border-border bg-card p-5 transition-colors">
                 <span class="font-mono text-[0.6875rem] font-semibold text-copper">02 — DESIGN EXPLORATION</span>
                 <h3 class="mt-1 font-heading text-lg font-bold text-foreground">Drafting-Paper Design Tokens</h3>
                 <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">
@@ -331,7 +331,7 @@
                 </p>
               </article>
 
-              <article data-story-idx="2" data-story-img="images/projects/artix7-fpga-dsp-analyzer.jpg" data-story-label="STAGE 03 — ENGINEERING" class="story-step cursor-pointer rounded-xl border border-border bg-card p-5 transition-colors">
+              <article data-story-idx="2" data-story-img="images/projects/artix7-fpga-dsp-analyzer.jpg" data-story-label="STAGE 03 — ENGINEERING" class="story-step studio-surface-card cursor-pointer rounded-xl border border-border bg-card p-5 transition-colors">
                 <span class="font-mono text-[0.6875rem] font-semibold text-lab">03 — ENGINEERING</span>
                 <h3 class="mt-1 font-heading text-lg font-bold text-foreground">Lab OS, BOM Inspector &amp; Motion</h3>
                 <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">
@@ -339,7 +339,7 @@
                 </p>
               </article>
 
-              <article data-story-idx="3" data-story-img="images/projects/mppt-solar-micro-inverter.jpg" data-story-label="STAGE 04 — INTEGRATION" class="story-step cursor-pointer rounded-xl border border-border bg-card p-5 transition-colors">
+              <article data-story-idx="3" data-story-img="images/projects/mppt-solar-micro-inverter.jpg" data-story-label="STAGE 04 — INTEGRATION" class="story-step studio-surface-card cursor-pointer rounded-xl border border-border bg-card p-5 transition-colors">
                 <span class="font-mono text-[0.6875rem] font-semibold text-copper">04 — INTEGRATION</span>
                 <h3 class="mt-1 font-heading text-lg font-bold text-foreground">Cloud Security &amp; Schema Validation</h3>
                 <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">
@@ -347,7 +347,7 @@
                 </p>
               </article>
 
-              <article data-story-idx="4" data-story-img="images/projects/lorawan-air-quality-node.jpg" data-story-label="STAGE 05 — DEPLOYMENT" class="story-step cursor-pointer rounded-xl border border-border bg-card p-5 transition-colors">
+              <article data-story-idx="4" data-story-img="images/projects/lorawan-air-quality-node.jpg" data-story-label="STAGE 05 — DEPLOYMENT" class="story-step studio-surface-card cursor-pointer rounded-xl border border-border bg-card p-5 transition-colors">
                 <span class="font-mono text-[0.6875rem] font-semibold text-lab">05 — DEPLOYMENT</span>
                 <h3 class="mt-1 font-heading text-lg font-bold text-foreground">Static Edge Delivery</h3>
                 <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">
@@ -383,7 +383,7 @@
             <div class="flex flex-wrap items-center gap-3 md:justify-end">
               <a
                 href="lab.html#submit"
-                class="hero-cta-btn inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4.5 font-mono text-xs font-medium text-primary-foreground transition-colors hover:bg-lab"
+                class="hero-cta-btn inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-4.5 py-2 font-mono text-xs font-medium text-primary-foreground transition-colors hover:bg-lab"
               >
                 <span>Contribute to IEDC Lab &nearr;</span>
               </a>
@@ -406,7 +406,7 @@
           <button
             type="button"
             id="close-modal-btn"
-            class="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-background px-3 font-mono text-xs font-medium text-foreground transition-colors hover:border-foreground"
+            class="inline-flex min-h-8 cursor-pointer items-center rounded-md border border-border bg-background px-3 py-1 font-mono text-xs font-medium text-foreground transition-colors hover:border-foreground"
           >
             [ CLOSE &times; ]
           </button>

@@ -625,14 +625,72 @@
     );
   }
 
-  function animateDialogOpen(dialogEl) {
-    const M = getMotion();
-    if (!M || isReducedMotion() || !dialogEl) return;
-    M.animate(
-      dialogEl,
-      { opacity: [0, 1], scale: [0.975, 1], y: [8, 0] },
-      { duration: 0.24, ease: EASE_STUDIO }
+  let supportsDisplayTransition;
+  function canTransitionDisplay() {
+    if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+    if (
+      typeof CSS === "undefined" ||
+      typeof CSS.supports !== "function" ||
+      !CSS.supports("transition-behavior", "allow-discrete") ||
+      !document.body
+    ) {
+      supportsDisplayTransition = false;
+      return false;
+    }
+    const probe = document.createElement("div");
+    probe.style.cssText =
+      "transition: display 1s allow-discrete !important; display: block;";
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = "none";
+    supportsDisplayTransition = getComputedStyle(probe).display === "block";
+    probe.remove();
+    return supportsDisplayTransition;
+  }
+
+  function supportsTopLayerExit() {
+    return (
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("overlay", "auto") &&
+      canTransitionDisplay()
     );
+  }
+
+  async function closeDialog(dialog) {
+    if (!dialog || !dialog.open) return;
+    if (!supportsTopLayerExit() && typeof dialog.getAnimations === "function") {
+      dialog.setAttribute("data-closing", "");
+      const animations = dialog.getAnimations({ subtree: true });
+      if (animations.length > 0) {
+        await Promise.race([
+          Promise.allSettled(animations.map((a) => a.finished)),
+          new Promise((r) => setTimeout(r, 400)),
+        ]);
+      }
+      if (!dialog.hasAttribute("data-closing")) return;
+      dialog.removeAttribute("data-closing");
+    }
+    dialog.close();
+  }
+
+  function wireDialogExitMotion(scope) {
+    (scope || document).querySelectorAll("dialog.lab-dialog").forEach((dlg) => {
+      if (dlg.dataset.exitWired === "1") return;
+      dlg.dataset.exitWired = "1";
+      dlg.addEventListener("cancel", (e) => {
+        if (!supportsTopLayerExit()) {
+          e.preventDefault();
+          closeDialog(dlg);
+        }
+      });
+    });
+  }
+
+  function animateDialogOpen(dialogEl) {
+    if (!dialogEl) return;
+    wireDialogExitMotion(dialogEl.parentElement || document);
+    // Top-layer entry transitions are driven by native @starting-style CSS cleanly.
   }
 
   function animatePipelineProgress(barEl, targetFraction) {
@@ -679,6 +737,7 @@
     initHomeHero();
     initSubpageEntrance();
     setupScrollReveals();
+    wireDialogExitMotion(document);
     bindTactile(document);
   }
 
@@ -696,6 +755,7 @@
     bindTactile,
     animateSwap,
     animateDialogOpen,
+    closeDialog,
     animatePipelineProgress,
     setupScrollReveals,
     refreshScroll,

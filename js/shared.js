@@ -689,9 +689,17 @@
       }
     });
 
-    closeBtn.addEventListener("click", () => dialog.close());
+    const closeFinderDialog = () => {
+      if (window.IEDCMotion && typeof window.IEDCMotion.closeDialog === "function") {
+        window.IEDCMotion.closeDialog(dialog);
+      } else {
+        dialog.close();
+      }
+    };
+
+    closeBtn.addEventListener("click", closeFinderDialog);
     dialog.addEventListener("click", (e) => {
-      if (e.target === dialog) dialog.close();
+      if (e.target === dialog) closeFinderDialog();
     });
 
     dialog.openFinder = function () {
@@ -711,7 +719,7 @@
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (dialog.open) {
-          dialog.close();
+          closeFinderDialog();
         } else {
           dialog.openFinder();
         }
