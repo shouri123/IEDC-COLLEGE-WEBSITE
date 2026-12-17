@@ -140,7 +140,15 @@
   html {
     scroll-behavior: smooth;
     scrollbar-gutter: stable;
+    color-scheme: light;
+    accent-color: var(--lab);
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 42%, transparent) transparent;
     @apply font-sans antialiased;
+  }
+
+  ::selection {
+    background-color: var(--lab-soft);
+    color: var(--lab);
   }
 
   @media (pointer: fine) {
@@ -166,6 +174,17 @@
 
   p {
     text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  input:not([type="range"]):user-invalid,
+  textarea:user-invalid,
+  select:user-invalid {
+    border-color: var(--destructive);
   }
 
   a,
@@ -327,12 +346,10 @@
 }
 
 .hero-blueprint-parallax {
-  transform: translate3d(
-    calc(var(--bp-x, 0) * 6px),
-    calc(var(--bp-y, 0) * 6px),
-    0
-  );
-  transition: transform 220ms ease-out;
+  will-change: transform;
+}
+
+.hero-blueprint-stage {
   will-change: transform;
 }
 
@@ -528,10 +545,206 @@
   }
 }
 
-/* Native dialog & mobile drawer animations */
+/* Cross-document transitions & top-layer modal entry/exit animations */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+.site-header {
+  view-transition-name: site-header;
+}
+
+dialog.lab-dialog {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: var(--ease-out-expo);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.lab-dialog {
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+dialog.lab-dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+}
+
+dialog.lab-dialog[open]:where(:not([data-closing])) {
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.lab-dialog[open]:where(:not([data-closing])) {
+    transform: translateY(0) scale(1);
+    @starting-style {
+      transform: translateY(8px) scale(0.985);
+    }
+  }
+}
+
+dialog.lab-dialog:modal {
+  overscroll-behavior: contain;
+}
+
 dialog.lab-dialog::backdrop {
-  background: rgba(18, 20, 23, 0.55);
+  background-color: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: var(--ease-out-expo);
+  transition-behavior: allow-discrete;
+}
+
+dialog.lab-dialog[open]:where(:not([data-closing]))::backdrop {
+  background-color: color-mix(in oklab, var(--foreground) 52%, transparent);
   backdrop-filter: blur(4px);
+  @starting-style {
+    background-color: transparent;
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.lab-dialog,
+  dialog.lab-dialog::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+/* Studio layered surfaces & exhibition depth */
+.studio-surface-card {
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--foreground) 4%, transparent),
+    0 10px 24px -14px color-mix(in oklab, var(--lab) 12%, transparent);
+  transition:
+    border-color 180ms ease,
+    box-shadow 220ms var(--ease-out-expo),
+    background-color 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .studio-surface-card:hover {
+    border-color: color-mix(in oklab, var(--lab) 38%, var(--border));
+    box-shadow:
+      0 2px 6px color-mix(in oklab, var(--foreground) 6%, transparent),
+      0 16px 32px -14px color-mix(in oklab, var(--lab) 18%, transparent);
+  }
+}
+
+.studio-crosshair {
+  position: relative;
+}
+
+.studio-crosshair::before,
+.studio-crosshair::after {
+  content: "+";
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1;
+  color: color-mix(in oklab, var(--lab) 42%, var(--border));
+  pointer-events: none;
+  user-select: none;
+}
+
+.studio-crosshair::before {
+  top: 0.5rem;
+  left: 0.625rem;
+}
+
+.studio-crosshair::after {
+  bottom: 0.5rem;
+  right: 0.625rem;
+}
+
+.const-line {
+  stroke-dasharray: 520;
+  stroke-dashoffset: 0;
+  transition: opacity 220ms ease, stroke-width 220ms ease;
+}
+
+.const-node {
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+@keyframes pulseHalo {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pulseHalo 3.2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  }
+}
+
+.story-step.is-active {
+  border-color: color-mix(in oklab, var(--lab) 48%, var(--border));
+  background: linear-gradient(
+    135deg in oklab,
+    color-mix(in oklab, var(--lab-soft) 42%, var(--card)) 0%,
+    var(--card) 100%
+  );
+  box-shadow: 0 8px 22px -14px color-mix(in oklab, var(--lab) 22%, transparent);
+}
+
+.iedc-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  height: 2px;
+  background: linear-gradient(90deg, var(--lab) 0%, var(--copper) 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.studio-tilt-card {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .studio-tilt-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: var(--glare-opacity, 0);
+    background: radial-gradient(
+      380px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+      color-mix(in oklab, var(--lab-soft) 38%, transparent) 0%,
+      transparent 68%
+    );
+    transition: opacity 220ms ease;
+    z-index: 15;
+  }
+}
+
+.gsap-magnetic {
+  will-change: transform;
 }
 
 .mobile-drawer {
@@ -1236,6 +1449,8 @@ dialog.lab-dialog::backdrop {
   .hero-cad-gear,
   .bp-draw-trace,
   .bp-pulse-node,
+  .pulse-ring,
+  .const-line,
   .hero-blueprint-parallax {
     animation: none !important;
     transition: none !important;

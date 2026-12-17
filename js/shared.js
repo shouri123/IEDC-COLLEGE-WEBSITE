@@ -743,9 +743,17 @@
       }
     });
 
-    closeBtn.addEventListener("click", () => dialog.close());
+    const closeFinderDialog = () => {
+      if (window.IEDCMotion && typeof window.IEDCMotion.closeDialog === "function") {
+        window.IEDCMotion.closeDialog(dialog);
+      } else {
+        dialog.close();
+      }
+    };
+
+    closeBtn.addEventListener("click", closeFinderDialog);
     dialog.addEventListener("click", (e) => {
-      if (e.target === dialog) dialog.close();
+      if (e.target === dialog) closeFinderDialog();
     });
 
     dialog.openFinder = function () {
@@ -765,7 +773,7 @@
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (dialog.open) {
-          dialog.close();
+          closeFinderDialog();
         } else {
           dialog.openFinder();
         }
@@ -1362,7 +1370,7 @@
         <rect width="100%" height="100%" fill="url(#bench-major-${escapeHtml(containerId)})"></rect>
         <g>${rects}</g>
 
-        <svg viewBox="0 0 1440 860" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
+        <svg class="hero-blueprint-stage" viewBox="0 0 1440 860" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
           <!-- Edge-emerging copper PCB traces & connection via pads -->
           <g stroke="var(--copper)" stroke-opacity="0.22" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <path class="bp-draw-trace" pathLength="100" d="M 0 132 H 96 L 128 164 H 246 L 270 140 H 386"></path>
@@ -1424,7 +1432,6 @@
     observeOffscreenElement(el);
 
     if (
-      containerId === "hero-grid-backdrop" &&
       typeof window.matchMedia === "function" &&
       window.matchMedia("(pointer: fine)").matches &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
@@ -1432,33 +1439,28 @@
     ) {
       el.dataset.boundParallax = "1";
       const heroSection = el.closest("section");
-      let rafPending = 0;
-      let targetX = 0;
-      let targetY = 0;
+      const stageEl = el.querySelector(".hero-blueprint-stage");
 
-      if (heroSection) {
+      if (heroSection && stageEl && typeof window.gsap !== "undefined") {
+        const xTo = window.gsap.quickTo(stageEl, "x", { duration: 0.55, ease: "power3.out" });
+        const yTo = window.gsap.quickTo(stageEl, "y", { duration: 0.55, ease: "power3.out" });
+        const mapCoord = window.gsap.utils.mapRange(-0.5, 0.5, -10, 10);
+
         heroSection.addEventListener(
           "pointermove",
           (e) => {
             const rect = heroSection.getBoundingClientRect();
             if (!rect.width || !rect.height) return;
-            targetX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-            targetY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-            if (!rafPending) {
-              rafPending = window.requestAnimationFrame(() => {
-                rafPending = 0;
-                el.style.setProperty("--bp-x", targetX.toFixed(3));
-                el.style.setProperty("--bp-y", targetY.toFixed(3));
-              });
-            }
+            const nx = window.gsap.utils.clamp(-0.5, 0.5, (e.clientX - rect.left) / rect.width - 0.5);
+            const ny = window.gsap.utils.clamp(-0.5, 0.5, (e.clientY - rect.top) / rect.height - 0.5);
+            xTo(mapCoord(nx));
+            yTo(mapCoord(ny));
           },
           { passive: true }
         );
         heroSection.addEventListener("pointerleave", () => {
-          targetX = 0;
-          targetY = 0;
-          el.style.setProperty("--bp-x", "0");
-          el.style.setProperty("--bp-y", "0");
+          xTo(0);
+          yTo(0);
         });
       }
     }

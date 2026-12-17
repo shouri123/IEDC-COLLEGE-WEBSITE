@@ -351,19 +351,28 @@
     const tickerTimer = window.setInterval(() => {
       tickerIdx = (tickerIdx + 1) % TICKER_ITEMS.length;
       const nextLabel = TICKER_ITEMS[tickerIdx];
-      if (window.Motion && typeof window.Motion.animate === "function") {
-        window.Motion.animate(
-          tickerEl,
-          { opacity: [1, 0], y: [0, -5] },
-          { duration: 0.16, ease: "easeIn" }
-        ).finished.then(() => {
-          tickerEl.textContent = nextLabel;
-          window.Motion.animate(
+      if (window.gsap) {
+        const tl = window.gsap.timeline();
+        tl.to(tickerEl, {
+          opacity: 0,
+          yPercent: -50,
+          duration: 0.16,
+          ease: "power2.in",
+        })
+          .add(() => {
+            tickerEl.textContent = nextLabel;
+          })
+          .fromTo(
             tickerEl,
-            { opacity: [0, 1], y: [5, 0] },
-            { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+            { opacity: 0, yPercent: 50 },
+            {
+              opacity: 1,
+              yPercent: 0,
+              duration: 0.26,
+              ease: "power3.out",
+              clearProps: "transform,opacity",
+            }
           );
-        });
       } else {
         tickerEl.style.opacity = "0";
         window.setTimeout(() => {
@@ -694,14 +703,29 @@
       });
     });
 
-    if (specimenDeckMounted && window.IEDCMotion) {
+    if (specimenDeckMounted && window.IEDCMotion && !window.IEDCMotion.isReducedMotion()) {
+      const gsap = window.gsap;
       if (motionMode === "pin") {
         const pinCard = specimenRoot.querySelector('[aria-live="polite"]');
         if (pinCard) window.IEDCMotion.animateSwap(pinCard, { y: 6, duration: 0.24 });
+        const activePinEl = specimenRoot.querySelector(
+          `[data-hero-pin="${activeHeroPinId}"]`
+        );
+        if (gsap && activePinEl) {
+          gsap.fromTo(
+            activePinEl,
+            { scale: 0.82 },
+            { scale: 1.1, duration: 0.28, ease: "back.out(2)", clearProps: "scale" }
+          );
+        }
       } else if (motionMode === "blueprint") {
         const bpLayer = specimenRoot.querySelector(".hero-blueprint-overlay");
         if (bpLayer && heroBlueprintOpen) {
           window.IEDCMotion.animateSwap(bpLayer, { y: 8, scale: 0.985, duration: 0.34 });
+          const bpSvg = bpLayer.querySelector("svg");
+          if (bpSvg && typeof window.IEDCMotion.animateDrawSvg === "function") {
+            window.IEDCMotion.animateDrawSvg(bpSvg, { duration: 0.72, stagger: 0.028 });
+          }
         } else {
           const mediaStage = specimenRoot.querySelector(".aspect-16\\/10");
           if (mediaStage) window.IEDCMotion.animateSwap(mediaStage, { y: 4, duration: 0.28 });
@@ -711,6 +735,38 @@
         const detailsPanel = specimenRoot.querySelector('[role="tabpanel"]');
         if (mediaStage) window.IEDCMotion.animateSwap(mediaStage, { y: 10, scale: 0.99, duration: 0.36 });
         if (detailsPanel) window.IEDCMotion.animateSwap(detailsPanel, { y: 8, duration: 0.3 });
+        if (gsap) {
+          const pins = specimenRoot.querySelectorAll("[data-hero-pin]");
+          if (pins.length) {
+            gsap.fromTo(
+              pins,
+              { scale: 0.55, opacity: 0 },
+              {
+                scale: 1,
+                opacity: 1,
+                duration: 0.32,
+                stagger: 0.04,
+                ease: "back.out(1.7)",
+                clearProps: "transform,opacity",
+              }
+            );
+          }
+          const specRows = specimenRoot.querySelectorAll('[role="tabpanel"] dl > div');
+          if (specRows.length) {
+            gsap.fromTo(
+              specRows,
+              { y: 6, opacity: 0 },
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.28,
+                stagger: 0.03,
+                ease: "power3.out",
+                clearProps: "transform,opacity",
+              }
+            );
+          }
+        }
       }
       window.IEDCMotion.bindTactile(specimenRoot);
     }
@@ -959,13 +1015,26 @@
       });
     });
 
-    if (swappedSlug && window.IEDCMotion) {
+    if (swappedSlug && window.IEDCMotion && !window.IEDCMotion.isReducedMotion()) {
       const targetBtn = spreadsRoot.querySelector(
         `[data-spread-slug="${swappedSlug}"]`
       );
       const frame = targetBtn ? targetBtn.closest(".js-spread-frame") : null;
       const inspector = frame ? frame.querySelector('[aria-live="polite"]') : null;
       if (inspector) window.IEDCMotion.animateSwap(inspector, { y: 6, duration: 0.24 });
+      const activeSpreadPin = frame
+        ? frame.querySelector(
+            `[data-pin-role="stage"][data-pin-id="${activePinsBySlug[swappedSlug]}"]`
+          )
+        : null;
+      if (window.gsap && activeSpreadPin) {
+        window.gsap.fromTo(
+          activeSpreadPin,
+          { scale: 0.8 },
+          { scale: 1.1, duration: 0.26, ease: "back.out(2)", clearProps: "scale" }
+        );
+      }
+      window.IEDCMotion.bindTactile(spreadsRoot);
     }
 
     if (focusTargetSelector) {
