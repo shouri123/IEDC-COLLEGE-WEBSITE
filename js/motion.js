@@ -241,14 +241,15 @@
       );
     }
 
-    ["stat-active", "stat-builds", "stat-domains", "lab-instrument-count", "lab-bookings-count"].forEach((id) => {
+    ["stat-active", "stat-builds", "stat-domains", "lab-instrument-count", "lab-bookings-count", "dev-count", "dev-pages-count", "dev-layers-count"].forEach((id) => {
       animateCounter(document.getElementById(id), 2);
     });
 
     const ScrollTrigger = getScrollTrigger();
     const parallaxTrigger =
       document.getElementById("hero-grid-backdrop") ||
-      document.getElementById("lab-grid-backdrop");
+      document.getElementById("lab-grid-backdrop") ||
+      document.getElementById("dev-grid-backdrop");
     const parallaxEl = parallaxTrigger
       ? parallaxTrigger.querySelector(".hero-blueprint-parallax")
       : null;
@@ -399,7 +400,7 @@
 
     // Stagger section intro copy right alongside scrolled section headings
     revealElements(
-      "#selected > div:first-child > p, #works > div:first-child > p, #capabilities > div:first-child > p, #people > div:first-child > p",
+      "#selected > div:first-child > p, #works > div:first-child > p, #capabilities > div:first-child > p, #people > div:first-child > p, #developers-roster > div:first-child > div > p, #site-architecture > div:first-child > p",
       { batch: true, y: 12, duration: 0.45 }
     );
   }
@@ -437,6 +438,20 @@
       y: 14,
       stagger: 0.055,
       duration: 0.44,
+    });
+
+    revealElements("#developers-roster-grid > article", {
+      trigger: "#developers-roster-grid",
+      y: 14,
+      stagger: 0.06,
+      duration: 0.46,
+    });
+
+    revealElements("#site-architecture-grid > div", {
+      trigger: "#site-architecture-grid",
+      y: 12,
+      stagger: 0.05,
+      duration: 0.42,
     });
 
     revealElements("#projects-grid > article", {

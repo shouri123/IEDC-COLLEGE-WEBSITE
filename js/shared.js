@@ -181,6 +181,21 @@
         '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
         c
       ),
+    github: (c) =>
+      svgIcon(
+        '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/>',
+        c
+      ),
+    mail: (c) =>
+      svgIcon(
+        '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+        c
+      ),
+    layers: (c) =>
+      svgIcon(
+        '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+        c
+      ),
   };
 
   function statusBadgeHtml(status, overlay) {
@@ -404,6 +419,13 @@
       label: "Hardware Lab & Submission Guide",
       description: "Equipment roster and steps to publish your student build",
       href: "lab.html#submit",
+      kind: "route",
+    },
+    {
+      id: "dest-developers",
+      label: "Website Developers & Credits",
+      description: "Meet the student web engineers behind the IEDC Hardware Lab site",
+      href: "developers.html",
       kind: "route",
     },
     {
@@ -1093,6 +1115,7 @@
       { label: "All Hardware Works", href: "index.html#works" },
       { label: "Lab Capabilities", href: "index.html#capabilities" },
       { label: "Mentors & Lab Leads", href: "index.html#people" },
+      { label: "Website Developers", href: "developers.html" },
       { label: "Reserve Bench Slot", href: "lab.html#book" },
       { label: "Submit a Build", href: "lab.html#submit" },
       {
@@ -1212,6 +1235,8 @@
         <div class="mt-10 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
           <p class="font-mono tabular-nums">&copy; ${year} ${escapeHtml(siteConfig.shortName)} · ${escapeHtml(siteConfig.collegeName)}. All rights reserved.</p>
           <div class="flex flex-wrap items-center gap-4">
+            <a href="developers.html" class="transition-colors hover:text-foreground">Developers</a>
+            <span aria-hidden="true" class="text-border">·</span>
             <a href="lab.html#book" class="transition-colors hover:text-foreground">Equipment Booking</a>
             <span aria-hidden="true" class="text-border">·</span>
             <a href="lab.html#submit" class="font-medium text-lab hover:underline">Submit a Build</a>
