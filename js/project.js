@@ -39,9 +39,29 @@
     : HARDWARE_PROJECTS;
   const params = new URLSearchParams(window.location.search);
   const requestedSlug = params.get("slug");
-  const matched = requestedSlug
+  const currentUser = window.IEDCAuth ? window.IEDCAuth.getUser() : null;
+  const isDevAdmin = Boolean(
+    window.IEDCAuth &&
+      typeof window.IEDCAuth.isDeveloperAdmin === "function" &&
+      window.IEDCAuth.isDeveloperAdmin(currentUser)
+  );
+  let matched = requestedSlug
     ? getProjectBySlug(requestedSlug, allProjects)
     : null;
+  if (!matched && requestedSlug && window.IEDCAuth && currentUser) {
+    const allIncludingPending = window.IEDCAuth.getAllProjects({
+      includeHidden: true,
+      includeUnapproved: true,
+    });
+    const candidate = getProjectBySlug(requestedSlug, allIncludingPending);
+    if (
+      candidate &&
+      (isDevAdmin ||
+        candidate.authorUid === (currentUser.uid || currentUser.id))
+    ) {
+      matched = candidate;
+    }
+  }
   const missingSlug = requestedSlug && !matched ? requestedSlug : "";
   const project = matched || getFeaturedProject(allProjects);
   const root = document.getElementById("project-detail-root");
@@ -148,11 +168,11 @@
           <div class="flex flex-wrap items-center gap-2">
             ${saveButtonHtml(project.slug, project.title, true)}
             <a
-              href="lab.html?ref=${encodeURIComponent(project.slug)}#book"
+              href="lab.html#inventory"
               class="inline-flex min-h-[34px] items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs transition-colors hover:border-lab/40 hover:text-lab"
             >
               ${ICONS.wrench("size-3.5")}
-              <span>Reserve Bench</span>
+              <span>Lab Inventory</span>
             </a>
             <button
               type="button"

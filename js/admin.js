@@ -426,7 +426,7 @@
   }
 
   function renderProjectsTab(settings) {
-    const all = auth.getAllProjects({ includeHidden: true });
+    const all = auth.getAllProjects({ includeHidden: true, includeUnapproved: true });
     const submittedSlugs = new Set(auth.getSubmittedBuilds().map((p) => p.slug));
     const hiddenSet = new Set(settings.hiddenBuiltinSlugs || []);
     const selectedList = Array.isArray(settings.selectedSlugs) ? settings.selectedSlugs : [];
@@ -676,7 +676,7 @@
               if (selSlugs.length === 0) {
                 return `<p class="rounded-lg border border-dashed border-border bg-background p-3 text-xs text-muted-foreground">No builds pinned yet. Open <strong>Projects &amp; Products</strong> and click <strong>Add to Selected</strong> on any build.</p>`;
               }
-              const allMap = new Map(auth.getAllProjects({ includeHidden: true }).map((p) => [p.slug, p]));
+              const allMap = new Map(auth.getAllProjects({ includeHidden: true, includeUnapproved: true }).map((p) => [p.slug, p]));
               return `<div class="space-y-2">${selSlugs
                 .map((slug, idx) => {
                   const proj = allMap.get(slug);
@@ -739,7 +739,7 @@
     }
 
     const settings = auth.getSiteSettings();
-    const allProjects = auth.getAllProjects({ includeHidden: true });
+    const allProjects = auth.getAllProjects({ includeHidden: true, includeUnapproved: true });
 
     const tabDefs = [
       { id: "overview", label: "Overview" },

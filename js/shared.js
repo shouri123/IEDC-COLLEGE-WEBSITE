@@ -1270,7 +1270,6 @@
       { label: "All Hardware Works", href: "index.html#works" },
       { label: "Commercial Products", href: "products.html" },
       { label: "Lab Capabilities", href: "index.html#capabilities" },
-      { label: "Mentors & Lab Leads", href: "index.html#people" },
       { label: "Website Developers", href: "developers.html" },
       // TEMPORARILY COMMENTED OUT: #book section disabled for now
       // { label: "Reserve Bench Slot", href: "lab.html#book" },

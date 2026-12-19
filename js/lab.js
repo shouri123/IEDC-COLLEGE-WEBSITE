@@ -895,7 +895,8 @@
                 <div class="flex flex-wrap gap-1.5 md:col-span-2 md:justify-end">
                   ${
                     canEditInv
-                      ? `<button type="button" data-inv-save="${escapeHtml(c.id)}" class="inline-flex h-8 cursor-pointer items-center rounded-md bg-lab px-2.5 text-xs font-medium text-white hover:bg-lab/90">Save</button>`
+                      ? `<button type="button" data-inv-save="${escapeHtml(c.id)}" class="inline-flex h-8 cursor-pointer items-center rounded-md bg-lab px-2.5 text-xs font-medium text-white hover:bg-lab/90">Save</button>
+                         <button type="button" data-inv-del="${escapeHtml(c.id)}" class="inline-flex h-8 cursor-pointer items-center rounded-md border border-destructive/35 bg-destructive/5 px-2.5 text-xs font-medium text-destructive hover:bg-muted">Delete</button>`
                       : ""
                   }
                   <button
@@ -956,6 +957,19 @@
           statusEl.textContent = res.ok
             ? `Updated ${comp.name} → ${res.item.quantity} ${comp.unit}`
             : res.error;
+        }
+        if (res.ok) renderInventorySection();
+      });
+    });
+
+    invMountEl.querySelectorAll("[data-inv-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const compId = btn.getAttribute("data-inv-del") || "";
+        if (!compId || !window.IEDCAuth || !window.IEDCAuth.deleteInventoryItem) return;
+        const res = await window.IEDCAuth.deleteInventoryItem(compId);
+        const statusEl = document.getElementById("inv-save-status");
+        if (statusEl) {
+          statusEl.textContent = res.ok ? "Removed inventory item." : res.error;
         }
         if (res.ok) renderInventorySection();
       });

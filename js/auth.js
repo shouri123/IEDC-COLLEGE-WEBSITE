@@ -4,7 +4,6 @@
   const FIREBASE_SDK_VERSION = "13.4.0";
 
   const DEVELOPER_ADMIN_EMAIL = "subradeeproychowdhury@gmail.com";
-  const DEVELOPER_ADMIN_PASS = "12345678";
   const DEVELOPER_ADMIN_EMAILS = [
     DEVELOPER_ADMIN_EMAIL,
   ];
@@ -1196,6 +1195,11 @@
 
     return combined
       .filter((proj) => opts.includeHidden || !hiddenSet.has(proj.slug))
+      .filter((proj) => {
+        if (opts.includeUnapproved) return true;
+        const st = proj.trackingStatus;
+        return !st || st === "Approved" || st === "Published";
+      })
       .map((proj) => {
         const ov = overrides[proj.slug];
         let nextProj = proj;
@@ -1407,42 +1411,11 @@
         };
       }
       try {
-        let cred = null;
-        try {
-          cred = await fbServices.signInWithEmailAndPassword(
-            fbServices.auth,
-            normalized,
-            String(password || "")
-          );
-        } catch (signInErr) {
-          const code = (signInErr && signInErr.code) || "";
-          const canBootstrapDev =
-            normalized === DEVELOPER_ADMIN_EMAIL &&
-            String(password || "") === DEVELOPER_ADMIN_PASS &&
-            (code === "auth/user-not-found" || code === "auth/invalid-credential");
-          if (!canBootstrapDev) {
-            throw signInErr;
-          }
-          try {
-            cred = await fbServices.createUserWithEmailAndPassword(
-              fbServices.auth,
-              normalized,
-              DEVELOPER_ADMIN_PASS
-            );
-            await fbServices.updateAuthProfile(cred.user, {
-              displayName: "Subradeep Roy Chowdhury",
-            });
-          } catch (createErr) {
-            if (createErr && createErr.code === "auth/email-already-in-use") {
-              return {
-                ok: false,
-                error:
-                  "This developer email already exists in Firebase (from Google Sign-In or an earlier link). Sign in with Google or click 'Forgot password?' to set your password to 12345678.",
-              };
-            }
-            throw createErr;
-          }
-        }
+        const cred = await fbServices.signInWithEmailAndPassword(
+          fbServices.auth,
+          normalized,
+          String(password || "")
+        );
         const devOverrides =
           normalized === DEVELOPER_ADMIN_EMAIL
             ? {
@@ -1492,37 +1465,6 @@
     let match = state.members.find(
       (m) => m.email.toLowerCase() === normalized
     );
-    if (
-      !match &&
-      normalized === DEVELOPER_ADMIN_EMAIL &&
-      String(password || "") === DEVELOPER_ADMIN_PASS
-    ) {
-      match = {
-        id: "member-" + Date.now().toString(36),
-        accountType: "faculty",
-        name: "Subradeep Roy Chowdhury",
-        email: DEVELOPER_ADMIN_EMAIL,
-        password: DEVELOPER_ADMIN_PASS,
-        department: "ECE",
-        batchYear: 2026,
-        role: "Developer Admin & Security Lead",
-        designation: "Lead Developer Admin",
-        facultyApproved: true,
-        developerAdmin: true,
-        emailVerified: true,
-        focus: "Full website administration, Firebase security rules, faculty ID verification, and lab systems control.",
-        clearanceLevel: "Lab Coordinator",
-        idVerificationStatus: "Verified",
-        joinedAt: new Date().toISOString().slice(0, 10),
-      };
-      commit((prev) =>
-        Object.assign({}, prev, {
-          members: [...prev.members, match],
-          activeMemberId: match.id,
-        })
-      );
-      return { ok: true, member: match };
-    }
     if (!match) {
       return {
         ok: false,
@@ -2880,6 +2822,43 @@
     return { ok: true, item: payload };
   }
 
+  async function deleteInventoryItem(itemId) {
+    const user = getUser();
+    if (!canManageInventory(user)) {
+      return {
+        ok: false,
+        error: "Only faculty members and Developer Admins can delete lab inventory items.",
+      };
+    }
+    const id = String(itemId || "").trim();
+    if (!id) return { ok: false, error: "Invalid inventory item ID." };
+
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) return { ok: false, error: "Firebase SDK not ready." };
+      try {
+        await fbServices.deleteDoc(fbServices.doc(fbServices.db, "inventory", id));
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to delete inventory item from Firestore."),
+        };
+      }
+      const nextCloud = Object.assign({}, cloudInventory);
+      delete nextCloud[id];
+      cloudInventory = nextCloud;
+      notify();
+      return { ok: true };
+    }
+
+    commit((prev) => {
+      const nextOverrides = Object.assign({}, prev.inventoryOverrides || {});
+      delete nextOverrides[id];
+      return Object.assign({}, prev, { inventoryOverrides: nextOverrides });
+    });
+    return { ok: true };
+  }
+
   function getComponentRequests() {
     const user = getUser();
     const list = state.componentRequests || [];
@@ -3690,6 +3669,7 @@
     canManageInventory,
     getInventoryMap,
     updateInventoryItem,
+    deleteInventoryItem,
     subscribe,
   };
 })();

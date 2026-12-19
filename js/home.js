@@ -469,8 +469,8 @@
                 ${ICONS.plusCircle("size-3.5")}
                 <span>Submit First Build</span>
               </a>
-              <a href="lab.html#book" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-4 text-xs font-medium text-foreground transition-colors hover:border-lab/40 hover:text-lab">
-                <span>Reserve Lab Bench</span>
+              <a href="lab.html#inventory" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-4 text-xs font-medium text-foreground transition-colors hover:border-lab/40 hover:text-lab">
+                <span>Browse Lab Inventory</span>
               </a>
             </div>
           </div>

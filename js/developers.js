@@ -30,9 +30,22 @@
 
   if (!grid) return;
 
+  const dirMembers =
+    window.IEDCAuth && typeof window.IEDCAuth.getRegisteredMembers === "function"
+      ? window.IEDCAuth.getRegisteredMembers()
+      : [];
+
+  function findDevAvatar(dev) {
+    const devName = String(dev.name || "").trim().toLowerCase();
+    const match = dirMembers.find(
+      (m) => m && m.avatarImage && String(m.name || "").trim().toLowerCase() === devName
+    );
+    return (match && match.avatarImage) || dev.image || DEV_IMAGES[dev.id] || "images/projects/stm32-cnc-pcb-mill.jpg";
+  }
+
   grid.innerHTML = developers
     .map((dev) => {
-      const imgSrc = dev.image || DEV_IMAGES[dev.id] || "images/projects/stm32-cnc-pcb-mill.jpg";
+      const imgSrc = findDevAvatar(dev);
       return `
         <article class="studio-surface-card overflow-hidden rounded-xl border border-border bg-card shadow-xs">
           <div class="aspect-4/3 overflow-hidden bg-muted">

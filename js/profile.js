@@ -326,7 +326,7 @@
               ? 1
               : 0.4;
         return `
-          <a href="lab.html?tool=${encodeURIComponent(bay.title)}#book" class="group block rounded-lg border border-transparent p-2 -mx-2 transition-colors hover:border-border hover:bg-background">
+          <a href="lab.html#inventory" class="group block rounded-lg border border-transparent p-2 -mx-2 transition-colors hover:border-border hover:bg-background">
             <div class="flex items-center justify-between gap-2 text-xs">
               <span class="font-medium text-muted-foreground transition-colors group-hover:text-foreground">${escapeHtml(bay.shortLabel || bay.title)}</span>
               <span class="font-mono font-semibold tabular-nums ${isAvailable ? "text-foreground" : "text-copper"}">${escapeHtml(countLabel)}</span>
@@ -1119,7 +1119,7 @@
                       <span class="truncate font-mono text-[0.6875rem] text-muted-foreground">${escapeHtml(p.primaryPlatform)}</span>
                       <div class="flex shrink-0 items-center gap-1.5">
                         <button type="button" data-unsave-slug="${escapeHtml(p.slug)}" class="inline-flex h-7 cursor-pointer items-center rounded-sm border border-border px-2 text-xs text-muted-foreground hover:text-destructive">Remove</button>
-                        <a href="lab.html?ref=${encodeURIComponent(p.slug)}#book" class="inline-flex h-7 items-center rounded-sm border border-border px-2 text-xs font-medium text-foreground hover:bg-muted">Bench</a>
+                        <a href="lab.html#inventory" class="inline-flex h-7 items-center rounded-sm border border-border px-2 text-xs font-medium text-foreground hover:bg-muted">Inventory</a>
                         <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="inline-flex h-7 items-center rounded-sm bg-lab px-2.5 text-xs font-medium text-white hover:bg-lab/90">Inspect</a>
                       </div>
                     </div>
@@ -1270,7 +1270,7 @@
           <div class="flex flex-wrap items-center gap-3">
             ${
               isAdmin
-                ? `<a href="admin.html" class="hero-cta-btn inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-copper/40 bg-copper-soft px-4 py-2 text-xs font-medium text-copper shadow-2xs transition-colors hover:bg-copper hover:text-white">${ICONS.shieldCheck("size-4")}<span>Admin Control Panel</span></a>`
+                ? `<a href="admin.html" class="hero-cta-btn inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-copper/40 bg-copper-soft px-4 py-2 text-xs font-medium text-copper shadow-2xs transition-colors hover:bg-card">${ICONS.shieldCheck("size-4")}<span>Admin Control Panel</span></a>`
                 : ""
             }
             <button type="button" id="wb-quick-book" class="hero-cta-btn inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-xs font-medium text-foreground shadow-2xs transition-colors hover:border-lab/40 hover:text-lab">
