@@ -787,15 +787,15 @@
             <input name="category" placeholder="Category (e.g. Sensors)" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none" />
             <input name="binLocation" placeholder="Bin / Locker location" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none" />
           </div>
-          <div class="grid gap-2.5 sm:grid-cols-12">
-            <input name="specs" placeholder="Specification" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none sm:col-span-5" />
-            <select name="assetType" class="h-9 rounded-md border border-input bg-card px-2 text-xs outline-none sm:col-span-2">
+          <div class="grid gap-2.5 md:grid-cols-12">
+            <input name="specs" placeholder="Specification" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none md:col-span-5" />
+            <select name="assetType" class="h-9 rounded-md border border-input bg-card px-2 text-xs outline-none md:col-span-2">
               <option value="Reusable Asset">Reusable Asset</option>
               <option value="Consumable">Consumable</option>
             </select>
-            <input name="quantity" type="number" min="0" required placeholder="Qty *" value="0" class="h-9 rounded-md border border-input bg-card px-2.5 font-mono text-xs outline-none sm:col-span-2" />
-            <input name="unit" placeholder="Unit (pcs)" value="units" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none sm:col-span-1" />
-            <button type="submit" class="inline-flex h-9 cursor-pointer items-center justify-center rounded-md bg-lab px-3 text-xs font-medium text-white hover:bg-lab/90 sm:col-span-2">Add Item</button>
+            <input name="quantity" type="number" min="0" required placeholder="Qty *" value="0" class="h-9 rounded-md border border-input bg-card px-2.5 font-mono text-xs outline-none md:col-span-2" />
+            <input name="unit" placeholder="Unit (pcs)" value="units" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none md:col-span-1" />
+            <button type="submit" class="inline-flex h-9 cursor-pointer items-center justify-center rounded-md bg-lab px-3 text-xs font-medium text-white hover:bg-lab/90 md:col-span-2">Add Item</button>
           </div>
         </form>
       `

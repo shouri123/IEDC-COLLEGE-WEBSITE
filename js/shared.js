@@ -509,6 +509,7 @@
       href: "developers.html",
       kind: "route",
     },
+    /* TEMPORARILY COMMENTED OUT: #book section disabled for now
     {
       id: "dest-book",
       label: "Book Bench Equipment",
@@ -516,6 +517,7 @@
       href: "lab.html#book",
       kind: "route",
     },
+    */
     {
       id: "dest-profile",
       label: "Lab Member Profile & Workbench",
@@ -1270,7 +1272,8 @@
       { label: "Lab Capabilities", href: "index.html#capabilities" },
       { label: "Mentors & Lab Leads", href: "index.html#people" },
       { label: "Website Developers", href: "developers.html" },
-      { label: "Reserve Bench Slot", href: "lab.html#book" },
+      // TEMPORARILY COMMENTED OUT: #book section disabled for now
+      // { label: "Reserve Bench Slot", href: "lab.html#book" },
       { label: "Submit a Build", href: "lab.html#submit" },
       {
         label: user ? "Member Workbench" : "Sign In / Workbench",
@@ -1391,7 +1394,7 @@
           <div class="flex flex-wrap items-center gap-4">
             <a href="developers.html" class="transition-colors hover:text-foreground">Developers</a>
             <span aria-hidden="true" class="text-border">·</span>
-            <a href="lab.html#book" class="transition-colors hover:text-foreground">Equipment Booking</a>
+            <a href="lab.html#inventory" class="transition-colors hover:text-foreground">Lab Inventory</a>
             <span aria-hidden="true" class="text-border">·</span>
             <a href="lab.html#submit" class="font-medium text-lab hover:underline">Submit a Build</a>
           </div>
@@ -1591,8 +1594,8 @@
                   )
                   .join("")}
               </ul>
-              <a href="lab.html?tool=${encodeURIComponent(cap.title)}#book" class="mt-1 inline-flex items-center gap-1.5 rounded-xs border-t border-border/60 pt-3 font-mono text-xs font-medium text-lab hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <span>Reserve Bench Slot</span>
+              <a href="lab.html#inventory" class="mt-1 inline-flex items-center gap-1.5 rounded-xs border-t border-border/60 pt-3 font-mono text-xs font-medium text-lab hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span>Browse Lab Inventory</span>
                 ${ICONS.arrowRight("size-3.5")}
               </a>
             </div>
