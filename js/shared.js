@@ -8,6 +8,59 @@
       .replace(/'/g, "&#39;");
   }
 
+  function safeHref(rawUrl, options) {
+    const opts = options || {};
+    const fallback = opts.fallback !== undefined ? opts.fallback : "#";
+    const val = String(rawUrl ?? "").trim();
+    if (!val || /[\u0000-\u001F\u007F]/.test(val)) return fallback;
+    if (opts.allowMailto && /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(val)) {
+      return val;
+    }
+    if (val.startsWith("//") || val.includes("\\")) return fallback;
+    if (/^https?:\/\//i.test(val)) {
+      try {
+        const parsed = new URL(val);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+          return parsed.href;
+        }
+      } catch {
+        return fallback;
+      }
+      return fallback;
+    }
+    // Allow relative paths/fragments only if no URI scheme precedes slash/query/hash
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(val)) return fallback;
+    if (opts.httpOnly) return fallback;
+    return val;
+  }
+
+  function safeImageUrl(rawUrl, fallback) {
+    const fb = fallback !== undefined ? fallback : "";
+    const val = String(rawUrl ?? "").trim();
+    if (!val || /[\u0000-\u001F\u007F]/.test(val)) return fb;
+    if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val)) {
+      return val;
+    }
+    if (
+      /^images\/[a-zA-Z0-9/_.-]+$/.test(val) &&
+      !val.includes("..") &&
+      !val.includes("\\")
+    ) {
+      return val;
+    }
+    if (/^https?:\/\//i.test(val)) {
+      try {
+        const parsed = new URL(val);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+          return parsed.href;
+        }
+      } catch {
+        return fb;
+      }
+    }
+    return fb;
+  }
+
   function svgIcon(paths, cls) {
     const c = cls || "size-4 shrink-0";
     return `<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -390,7 +443,7 @@
             class="project-card-media relative block aspect-16/10 w-full overflow-hidden rounded-md border border-border bg-muted shadow-2xs outline-none transition-colors duration-150 group-hover:border-lab/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4"
           >
             <img
-              src="${escapeHtml(project.coverImage)}"
+              src="${escapeHtml(safeImageUrl(project.coverImage))}"
               alt="${escapeHtml(project.title)}"
               width="1280"
               height="720"
@@ -684,7 +737,7 @@
                     }"
                   >
                     <div class="relative size-10 shrink-0 overflow-hidden rounded-sm border border-border bg-muted">
-                      <img src="${escapeHtml(project.coverImage)}" alt="" width="40" height="40" class="h-full w-full object-cover" />
+                      <img src="${escapeHtml(safeImageUrl(project.coverImage))}" alt="" width="40" height="40" class="h-full w-full object-cover" />
                     </div>
                     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span class="truncate font-heading text-sm font-semibold">${escapeHtml(project.title)}</span>
@@ -910,8 +963,8 @@
           class="nav-text-btn ${isProfile ? "is-active" : "nav-text-btn-strong"}"
         >
           ${
-            user.avatarImage
-              ? `<img src="${escapeHtml(user.avatarImage)}" alt="" class="size-4.5 rounded-full object-cover" />`
+            user.avatarImage && safeImageUrl(user.avatarImage)
+              ? `<img src="${escapeHtml(safeImageUrl(user.avatarImage))}" alt="" class="size-4.5 rounded-full object-cover" />`
               : `<span aria-hidden="true" class="inline-flex size-4.5 items-center justify-center rounded-full bg-lab font-mono text-[10px] font-semibold text-white">${escapeHtml((user.name[0] || "M").toUpperCase())}</span>`
           }
           <span class="max-w-22 truncate">${escapeHtml(user.name.split(" ")[0])}</span>
@@ -1233,8 +1286,8 @@
           <span class="font-mono text-[11px] font-semibold uppercase tracking-wider ${isWarn ? "text-copper" : "text-lab"}">${isWarn ? "Notice" : "Lab Update"}</span>
           <span>${escapeHtml(banner.message)}</span>
           ${
-            banner.ctaLabel && banner.href
-              ? `<a href="${escapeHtml(banner.href)}" class="inline-flex items-center gap-1 font-semibold ${isWarn ? "text-copper" : "text-lab"} underline underline-offset-4">${escapeHtml(banner.ctaLabel)}</a>`
+            banner.ctaLabel && banner.href && safeHref(banner.href, { fallback: "" })
+              ? `<a href="${escapeHtml(safeHref(banner.href, { fallback: "" }))}" class="inline-flex items-center gap-1 font-semibold ${isWarn ? "text-copper" : "text-lab"} underline underline-offset-4">${escapeHtml(banner.ctaLabel)}</a>`
               : ""
           }
         </div>
@@ -1357,12 +1410,12 @@
             </div>
 
             ${
-              siteConfig.mapEmbedUrl
+              siteConfig.mapEmbedUrl && safeHref(siteConfig.mapEmbedUrl, { httpOnly: true, fallback: "" })
                 ? `
               <div class="overflow-hidden rounded-lg border border-border bg-card shadow-2xs">
                 <iframe
                   title="${escapeHtml(siteConfig.shortName)} Campus Map"
-                  src="${escapeHtml(siteConfig.mapEmbedUrl)}"
+                  src="${escapeHtml(safeHref(siteConfig.mapEmbedUrl, { httpOnly: true, fallback: "" }))}"
                   width="100%"
                   height="152"
                   style="border: 0"
@@ -1371,10 +1424,10 @@
                   class="block w-full"
                 ></iframe>
                 ${
-                  siteConfig.mapDirectionsUrl
+                  siteConfig.mapDirectionsUrl && safeHref(siteConfig.mapDirectionsUrl, { httpOnly: true, fallback: "" })
                     ? `<div class="flex items-center justify-between border-t border-border bg-card px-3 py-1.5 font-mono text-[0.6875rem]">
                         <span class="text-muted-foreground">Campus Makerspace Location</span>
-                        <a href="${escapeHtml(siteConfig.mapDirectionsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-medium text-lab hover:underline">
+                        <a href="${escapeHtml(safeHref(siteConfig.mapDirectionsUrl, { httpOnly: true, fallback: "" }))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-medium text-lab hover:underline">
                           <span>Open Map</span>
                           ${ICONS.externalLink("size-3")}
                         </a>
@@ -1983,7 +2036,7 @@
             <div class="space-y-2">
               <div class="overflow-hidden rounded-md border border-border bg-card">
                 <div class="aspect-16/10 w-full overflow-hidden bg-muted">
-                  <img src="${escapeHtml(currentCover)}" alt="Primary project cover preview" class="h-full w-full object-cover" />
+                  <img src="${escapeHtml(safeImageUrl(currentCover))}" alt="Primary project cover preview" class="h-full w-full object-cover" />
                 </div>
               </div>
               <input
@@ -2050,7 +2103,7 @@
                     (g, idx) => `
                   <div class="flex flex-col gap-1.5 rounded-md border border-border bg-card p-2">
                     <div class="relative aspect-16/10 overflow-hidden rounded-sm bg-muted">
-                      <img src="${escapeHtml(g.src)}" alt="Gallery photo ${idx + 1}" class="h-full w-full object-cover" />
+                      <img src="${escapeHtml(safeImageUrl(g.src))}" alt="Gallery photo ${idx + 1}" class="h-full w-full object-cover" />
                       <button
                         type="button"
                         data-rm-gallery="${idx}"
@@ -2704,6 +2757,8 @@
 
   window.IEDC = Object.assign(window.IEDC || {}, {
     escapeHtml,
+    safeHref,
+    safeImageUrl,
     ICONS,
     statusBadgeHtml,
     saveButtonHtml,

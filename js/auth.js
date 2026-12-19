@@ -371,7 +371,7 @@
       updatedAt: new Date().toISOString(),
     };
 
-    const github = String(ov.githubUrl || "").trim().slice(0, 200);
+    const github = sanitizeHttpUrl(ov.githubUrl, 200);
     if (github) {
       payload.githubUrl = github;
     }
@@ -411,6 +411,28 @@
     }
 
     return payload;
+  }
+
+  function sanitizeHttpUrl(raw, maxLen) {
+    const val = String(raw || "").trim().slice(0, maxLen || 300);
+    if (!val || !/^https?:\/\//i.test(val)) return "";
+    try {
+      const parsed = new URL(val);
+      return parsed.protocol === "http:" || parsed.protocol === "https:"
+        ? parsed.href.slice(0, maxLen || 300)
+        : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function sanitizeBannerHref(raw) {
+    const val = String(raw || "").trim().slice(0, 300);
+    if (!val || /[\u0000-\u001F\u007F]/.test(val)) return "";
+    if (val.startsWith("//") || val.includes("\\")) return "";
+    if (/^https?:\/\//i.test(val)) return sanitizeHttpUrl(val, 300);
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(val)) return "";
+    return val;
   }
 
   function isValidIdDataUrl(val) {
@@ -925,13 +947,28 @@
   function isDeveloperAdmin(userArg) {
     const user = userArg || getUser();
     if (!user) return false;
+    const hasFlag = Boolean(user.developerAdmin);
+    if (cloudConfigured) {
+      const authCurrent =
+        fbServices && fbServices.auth ? fbServices.auth.currentUser : null;
+      const isActiveCloudUser = Boolean(!userArg || userArg === cloudUser);
+      const email = String(
+        isActiveCloudUser && authCurrent
+          ? authCurrent.email || ""
+          : user.email || ""
+      )
+        .trim()
+        .toLowerCase();
+      const emailVerified = Boolean(
+        isActiveCloudUser && authCurrent
+          ? authCurrent.emailVerified
+          : user.emailVerified
+      );
+      const isListedDev = Boolean(email && DEVELOPER_ADMIN_EMAILS.includes(email));
+      return Boolean(emailVerified && (isListedDev || hasFlag));
+    }
     const email = String(user.email || "").trim().toLowerCase();
     const isListedDev = Boolean(email && DEVELOPER_ADMIN_EMAILS.includes(email));
-    const hasFlag = Boolean(user.developerAdmin);
-    // TEMPORARILY COMMENTED OUT: email verification disabled
-    // if (cloudConfigured) {
-    //   return Boolean(user.emailVerified && (isListedDev || hasFlag));
-    // }
     return isListedDev || hasFlag;
   }
 
@@ -980,7 +1017,7 @@
             tone: p.banner.tone === "warning" ? "warning" : "info",
             message: String(p.banner.message || "").trim().slice(0, 280),
             ctaLabel: String(p.banner.ctaLabel || p.banner.linkLabel || "").trim().slice(0, 80),
-            href: String(p.banner.href || p.banner.linkHref || "").trim().slice(0, 300),
+            href: sanitizeBannerHref(p.banner.href || p.banner.linkHref || ""),
           }
         : prev.banner,
       featuredSlug:
@@ -1023,6 +1060,13 @@
       await readyPromise;
       if (!fbServices) {
         return { ok: false, error: "Firebase SDK not ready." };
+      }
+      if (!user.emailVerified) {
+        return {
+          ok: false,
+          needsEmailVerification: true,
+          error: "Verify your email address before updating site settings.",
+        };
       }
       try {
         await fbServices.setDoc(
@@ -1272,7 +1316,8 @@
     }
 
     const user = getUser();
-    const unitPrice = Number(target.product.priceInr) || 0;
+    const unitPrice = Math.max(0, Number(target.product.priceInr) || 0);
+    const totalInr = Math.max(0, unitPrice * qty);
     const orderId =
       "IEDC-ORD-" +
       String(100 + (state.productOrders ? state.productOrders.length : 0) + 1) +
@@ -1289,7 +1334,7 @@
       domain: target.domain,
       quantity: qty,
       unitPriceInr: unitPrice,
-      totalInr: unitPrice * qty,
+      totalInr,
       buyerName: buyerName.slice(0, 100),
       buyerEmail: buyerEmail.slice(0, 160),
       buyerDepartment: organization,
@@ -1297,7 +1342,7 @@
       notes: String(input.notes || "").trim().slice(0, 500),
       buyerUid: (user && (user.uid || user.id)) || "guest-buyer",
       memberId: (user && (user.uid || user.id)) || "guest-buyer",
-      status: "Confirmed",
+      status: "Pending",
       createdAt: new Date().toISOString(),
     };
 
@@ -1330,7 +1375,7 @@
         buyerUid: authUid,
         organization: order.organization,
         notes: order.notes,
-        status: "Confirmed",
+        status: "Pending",
         createdAt: order.createdAt,
       };
       fbServices
@@ -2022,7 +2067,6 @@
         if (displayName) {
           await fbServices.updateAuthProfile(cred.user, { displayName });
         }
-        /* TEMPORARILY COMMENTED OUT: email verification disabled
         if (
           accountType === "faculty" &&
           typeof fbServices.sendEmailVerification === "function"
@@ -2033,7 +2077,6 @@
             // Non-fatal if email delivery rate-limited; user can resend in profile
           }
         }
-        */
         const profile = await ensureMemberProfileDoc(fbServices, cred.user, {
           accountType,
           name: displayName,
@@ -2132,11 +2175,10 @@
         focus: String(patch.focus ?? cloudUser.focus ?? "")
           .trim()
           .slice(0, 400),
-        githubUrl: String(
-          patch.githubUrl !== undefined ? patch.githubUrl : cloudUser.githubUrl || ""
-        )
-          .trim()
-          .slice(0, 200),
+        githubUrl: sanitizeHttpUrl(
+          patch.githubUrl !== undefined ? patch.githubUrl : cloudUser.githubUrl || "",
+          200
+        ),
         avatarImage:
           patch.avatarImage !== undefined
             ? isValidIdDataUrl(String(patch.avatarImage || ""))
@@ -2751,7 +2793,12 @@
   function canManageInventory(userArg) {
     const user = userArg || getUser();
     if (!user) return false;
-    return isDeveloperAdmin(user) || user.accountType === "faculty";
+    if (isDeveloperAdmin(user)) return true;
+    if (user.accountType !== "faculty") return false;
+    if (cloudConfigured) {
+      return Boolean(user.emailVerified && user.facultyApproved);
+    }
+    return true;
   }
 
   function getInventoryMap() {
@@ -2795,6 +2842,13 @@
       await readyPromise;
       if (!fbServices) {
         return { ok: false, error: "Firebase SDK not ready." };
+      }
+      if (!user.emailVerified) {
+        return {
+          ok: false,
+          needsEmailVerification: true,
+          error: "Verify your email address before updating lab inventory.",
+        };
       }
       try {
         await fbServices.setDoc(
@@ -2972,7 +3026,6 @@
       if (!fbServices) {
         return { ok: false, error: "Firebase SDK not ready.", students: [] };
       }
-      /* TEMPORARILY COMMENTED OUT: email verification disabled
       if (!user.emailVerified) {
         return {
           ok: false,
@@ -2981,7 +3034,6 @@
           students: [],
         };
       }
-      */
       try {
         const q = fbServices.query(
           fbServices.collection(fbServices.db, "users"),
@@ -3038,6 +3090,13 @@
       await readyPromise;
       if (!fbServices) {
         return { ok: false, error: "Firebase SDK not ready." };
+      }
+      if (!user.emailVerified) {
+        return {
+          ok: false,
+          needsEmailVerification: true,
+          error: "Verify your email address before reviewing student ID cards.",
+        };
       }
       try {
         const targetRef = fbServices.doc(fbServices.db, "users", studentUid);

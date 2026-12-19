@@ -7,6 +7,8 @@
     getRelatedProjects,
     getAdjacentProjects,
     escapeHtml,
+    safeHref,
+    safeImageUrl,
     ICONS,
     statusBadgeHtml,
     saveButtonHtml,
@@ -98,29 +100,29 @@
   const externalLinks = [
     project.links.github && {
       label: "Source & Firmware",
-      href: project.links.github,
+      href: safeHref(project.links.github, { httpOnly: true, fallback: "" }),
       primary: true,
       icon: ICONS.code2("size-3.5"),
     },
     project.links.schematic && {
       label: "Schematics / PCB",
-      href: project.links.schematic,
+      href: safeHref(project.links.schematic, { httpOnly: true, fallback: "" }),
       primary: false,
       icon: ICONS.circuitBoard("size-3.5"),
     },
     project.links.cad && {
       label: "CAD / STL",
-      href: project.links.cad,
+      href: safeHref(project.links.cad, { httpOnly: true, fallback: "" }),
       primary: false,
       icon: ICONS.box("size-3.5"),
     },
     project.links.demoVideo && {
       label: "Demo Video",
-      href: project.links.demoVideo,
+      href: safeHref(project.links.demoVideo, { httpOnly: true, fallback: "" }),
       primary: false,
       icon: ICONS.video("size-3.5"),
     },
-  ].filter(Boolean);
+  ].filter((item) => item && item.href);
 
   const missingHtml = missingSlug
     ? `
@@ -220,7 +222,7 @@
           <div class="relative aspect-16/10 w-full overflow-hidden bg-muted">
             <img
               id="gallery-main-img"
-              src="${escapeHtml(images[0].src)}"
+              src="${escapeHtml(safeImageUrl(images[0].src))}"
               alt="${escapeHtml(images[0].caption || project.title)}"
               width="1280"
               height="720"
@@ -258,7 +260,7 @@
                       : "border-border opacity-75 hover:opacity-100"
                   }"
                 >
-                  <img src="${escapeHtml(img.src)}" alt="${escapeHtml(img.caption)}" width="320" height="180" class="h-full w-full object-cover" />
+                  <img src="${escapeHtml(safeImageUrl(img.src))}" alt="${escapeHtml(img.caption)}" width="320" height="180" class="h-full w-full object-cover" />
                 </button>
               `
               )
@@ -336,8 +338,8 @@
                     <span class="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">${escapeHtml(member.department)} · Batch ${escapeHtml(member.batchYear)}</span>
                   </div>
                   ${
-                    member.githubUrl
-                      ? `<a href="${escapeHtml(member.githubUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-lab hover:underline">GitHub</a>`
+                    member.githubUrl && safeHref(member.githubUrl, { httpOnly: true, fallback: "" })
+                      ? `<a href="${escapeHtml(safeHref(member.githubUrl, { httpOnly: true, fallback: "" }))}" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-lab hover:underline">GitHub</a>`
                       : ""
                   }
                 </li>
@@ -481,7 +483,7 @@
         </div>
       </div>
       <div id="lightbox-stage" class="relative flex h-[min(70dvh,42rem)] w-full cursor-zoom-in items-center justify-center overflow-hidden overscroll-contain bg-muted">
-        <img id="lightbox-img" src="${escapeHtml(images[0].src)}" alt="${escapeHtml(images[0].caption || project.title)}" class="h-full w-full object-contain transition-transform duration-200 ease-[var(--ease-out-expo)]" />
+        <img id="lightbox-img" src="${escapeHtml(safeImageUrl(images[0].src))}" alt="${escapeHtml(images[0].caption || project.title)}" class="h-full w-full object-contain transition-transform duration-200 ease-[var(--ease-out-expo)]" />
       </div>
       <div class="flex items-center justify-between gap-4 border-t border-border bg-background px-4 py-2.5 text-xs text-muted-foreground">
         <span id="lightbox-caption" class="text-pretty">${escapeHtml(images[0].caption)}</span>
@@ -544,7 +546,7 @@
           ease: "power2.in",
           overwrite: "auto",
           onComplete() {
-            mainImg.src = item.src;
+            mainImg.src = safeImageUrl(item.src);
             mainImg.alt = item.caption || project.title;
             mainCaption.textContent = item.caption || "";
             window.gsap.to(mainImg, {
@@ -557,13 +559,13 @@
           },
         });
       } else {
-        mainImg.src = item.src;
+        mainImg.src = safeImageUrl(item.src);
         mainImg.alt = item.caption || project.title;
         mainCaption.textContent = item.caption || "";
       }
     }
     if (lightboxImg) {
-      lightboxImg.src = item.src;
+      lightboxImg.src = safeImageUrl(item.src);
       lightboxImg.alt = item.caption || project.title;
     }
     if (lightboxCaption) lightboxCaption.textContent = item.caption || "";

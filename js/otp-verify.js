@@ -35,8 +35,19 @@
   const slotBgs = slotEls.map((el) => el.querySelector(".otp-slot-bg"));
   const slotChars = slotEls.map((el) => el.querySelector(".otp-slot-char"));
 
+  function sanitizeNextUrl(raw) {
+    const val = String(raw || "").trim();
+    if (!val || /[\u0000-\u001F\u007F]/.test(val)) return "profile.html";
+    if (val.startsWith("//") || val.includes("\\")) return "profile.html";
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(val)) return "profile.html";
+    if (!/^[a-zA-Z0-9_/-]+\.html([?#][a-zA-Z0-9_=&%.-]*)?$/.test(val)) {
+      return "profile.html";
+    }
+    return val;
+  }
+
   const params = new URLSearchParams(window.location.search);
-  const nextUrl = params.get("next") || "profile.html";
+  const nextUrl = sanitizeNextUrl(params.get("next"));
   const rawTarget = params.get("target") || "";
 
   function maskDestination(raw) {
@@ -61,7 +72,7 @@
   let prevCode = "";
   let state = "idle"; // idle | checking | error | success | verified
   let attemptsLeft = 3;
-  let demoExpectedCode = params.get("code") || "";
+  let demoExpectedCode = "";
   let resendRemaining = 30;
   let resendTimer = 0;
   let waveStopper = null;

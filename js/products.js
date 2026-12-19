@@ -4,6 +4,7 @@
     formatPriceInr,
     getCommercialProducts,
     escapeHtml,
+    safeImageUrl,
     ICONS,
     renderHeader,
     renderFooter,
@@ -172,7 +173,7 @@
             <div>
               <div class="relative aspect-16/10 w-full overflow-hidden border-b border-border bg-muted">
                 <img
-                  src="${escapeHtml(item.coverImage)}"
+                  src="${escapeHtml(safeImageUrl(item.coverImage))}"
                   alt="${escapeHtml(prod.productTitle || item.title)}"
                   class="hover-zoom-media h-full w-full object-cover"
                   loading="lazy"

@@ -3,6 +3,7 @@
     HARDWARE_DOMAINS,
     siteConfig,
     escapeHtml,
+    safeImageUrl,
     ICONS,
     renderHeader,
     renderFooter,
@@ -351,7 +352,7 @@
       <div class="grid gap-5 p-5 md:grid-cols-12">
         <div class="flex flex-col gap-3 md:col-span-5">
           <div class="aspect-16/10 overflow-hidden rounded-lg border border-border bg-muted">
-            <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="h-full w-full object-cover" />
+            <img src="${escapeHtml(safeImageUrl(item.image))}" alt="${escapeHtml(item.name)}" class="h-full w-full object-cover" />
           </div>
           <div class="rounded-lg border border-border bg-background p-3.5">
             <span class="block font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground">Quick-Start Operating Note</span>
@@ -488,7 +489,7 @@
           <article class="group flex flex-col justify-between overflow-hidden rounded-xl border border-border bg-card shadow-2xs transition-colors hover:border-lab/40">
             <div>
               <div class="relative aspect-16/10 overflow-hidden border-b border-border bg-muted">
-                <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" class="hover-zoom-media h-full w-full object-cover" />
+                <img src="${escapeHtml(safeImageUrl(item.image))}" alt="${escapeHtml(item.name)}" loading="lazy" class="hover-zoom-media h-full w-full object-cover" />
                 <div class="absolute top-2.5 left-2.5">
                   ${statusPillHtml(item.status)}
                 </div>
@@ -946,7 +947,7 @@
         const safeId =
           typeof CSS !== "undefined" && typeof CSS.escape === "function"
             ? CSS.escape(compId)
-            : compId;
+            : compId.replace(/["\\]/g, "\\$&");
         const qtyEl = invMountEl.querySelector(`[data-inv-qty="${safeId}"]`);
         if (!comp || !qtyEl || !window.IEDCAuth) return;
         const res = await window.IEDCAuth.updateInventoryItem(
@@ -1747,7 +1748,7 @@
           </div>
           <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
             <div class="aspect-16/10 shrink-0 overflow-hidden rounded-md border border-border bg-muted" style="width:9rem">
-              <img src="${escapeHtml(wizardDraft.coverImage)}" alt="Selected project cover" class="h-full w-full object-cover" />
+              <img src="${escapeHtml(safeImageUrl(wizardDraft.coverImage))}" alt="Selected project cover" class="h-full w-full object-cover" />
             </div>
             <div class="min-w-0 flex-1 space-y-2">
               <p class="text-muted-foreground">${escapeHtml(wizardDraft.tagline)}</p>

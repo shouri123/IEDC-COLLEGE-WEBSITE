@@ -2,6 +2,7 @@
   const {
     siteConfig,
     escapeHtml,
+    safeImageUrl,
     ICONS,
     renderHeader,
     renderFooter,
@@ -131,7 +132,7 @@
           <span class="rounded-full px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium ${idMeta.cls}">${escapeHtml(idMeta.label)}</span>
         </div>
         <div class="overflow-hidden rounded-lg border border-border bg-muted p-3">
-          <img src="${escapeHtml(user.idCardImage)}" alt="Submitted college ID card" class="mx-auto max-h-72 rounded-sm border border-border bg-white object-contain" />
+          <img src="${escapeHtml(safeImageUrl(user.idCardImage))}" alt="Submitted college ID card" class="mx-auto max-h-72 rounded-sm border border-border bg-white object-contain" />
         </div>
         <p class="text-xs text-muted-foreground">${escapeHtml(idMeta.note)}</p>
       </div>
@@ -662,8 +663,8 @@
             <article class="studio-surface-card studio-crosshair rounded-xl border border-border bg-card p-6 flex flex-col gap-5">
               <div class="flex items-start gap-4">
                 ${
-                  user.avatarImage
-                    ? `<img src="${escapeHtml(user.avatarImage)}" alt="${escapeHtml(user.name)}" class="size-14 shrink-0 rounded-lg border border-lab/30 object-cover" />`
+                  user.avatarImage && safeImageUrl(user.avatarImage)
+                    ? `<img src="${escapeHtml(safeImageUrl(user.avatarImage))}" alt="${escapeHtml(user.name)}" class="size-14 shrink-0 rounded-lg border border-lab/30 object-cover" />`
                     : `<div aria-hidden="true" class="flex size-14 shrink-0 items-center justify-center rounded-lg border border-lab/30 bg-lab-soft font-heading text-lg font-bold text-lab">${escapeHtml(getInitials(user.name))}</div>`
                 }
                 <div class="min-w-0 flex flex-col gap-0.5">
@@ -843,8 +844,8 @@
                         </div>
                         <div class="flex items-center justify-center rounded-lg border border-border bg-muted p-3">
                           ${
-                            st.idCardImage
-                              ? `<img src="${escapeHtml(st.idCardImage)}" alt="College ID card for ${escapeHtml(st.name)}" class="id-card-preview-img rounded-sm border border-border bg-white" />`
+                            st.idCardImage && safeImageUrl(st.idCardImage)
+                              ? `<img src="${escapeHtml(safeImageUrl(st.idCardImage))}" alt="College ID card for ${escapeHtml(st.name)}" class="id-card-preview-img rounded-sm border border-border bg-white" />`
                               : `<span class="text-xs text-muted-foreground">No ID image attached</span>`
                           }
                         </div>
@@ -912,8 +913,8 @@
                       <li class="rounded-lg border border-border bg-background p-3.5">
                         <div class="flex items-start justify-between gap-2.5">
                           ${
-                            b.coverImage
-                              ? `<a href="project.html?slug=${encodeURIComponent(b.slug)}" class="size-12 shrink-0 overflow-hidden rounded-md border border-border bg-muted"><img src="${escapeHtml(b.coverImage)}" alt="${escapeHtml(b.title)}" class="h-full w-full object-cover" /></a>`
+                            b.coverImage && safeImageUrl(b.coverImage)
+                              ? `<a href="project.html?slug=${encodeURIComponent(b.slug)}" class="size-12 shrink-0 overflow-hidden rounded-md border border-border bg-muted"><img src="${escapeHtml(safeImageUrl(b.coverImage))}" alt="${escapeHtml(b.title)}" class="h-full w-full object-cover" /></a>`
                               : ""
                           }
                           <div class="min-w-0 flex-1">
@@ -1093,8 +1094,8 @@
                     <div class="space-y-2.5">
                       <div class="flex items-start gap-3">
                         ${
-                          p.coverImage
-                            ? `<a href="project.html?slug=${encodeURIComponent(p.slug)}" class="size-12 shrink-0 overflow-hidden rounded-md border border-border bg-muted"><img src="${escapeHtml(p.coverImage)}" alt="${escapeHtml(p.title)}" class="h-full w-full object-cover" /></a>`
+                          p.coverImage && safeImageUrl(p.coverImage)
+                            ? `<a href="project.html?slug=${encodeURIComponent(p.slug)}" class="size-12 shrink-0 overflow-hidden rounded-md border border-border bg-muted"><img src="${escapeHtml(safeImageUrl(p.coverImage))}" alt="${escapeHtml(p.title)}" class="h-full w-full object-cover" /></a>`
                             : ""
                         }
                         <div class="min-w-0 flex-1">
@@ -1148,8 +1149,8 @@
             }
             <div class="mb-5 flex flex-wrap items-center gap-4 rounded-xl border border-border bg-background p-4">
               ${
-                user.avatarImage
-                  ? `<img src="${escapeHtml(user.avatarImage)}" alt="${escapeHtml(user.name)}" class="size-14 shrink-0 rounded-lg border border-lab/30 object-cover" />`
+                user.avatarImage && safeImageUrl(user.avatarImage)
+                  ? `<img src="${escapeHtml(safeImageUrl(user.avatarImage))}" alt="${escapeHtml(user.name)}" class="size-14 shrink-0 rounded-lg border border-lab/30 object-cover" />`
                   : `<div aria-hidden="true" class="flex size-14 shrink-0 items-center justify-center rounded-lg border border-lab/30 bg-lab-soft font-heading text-xl font-bold text-lab">${escapeHtml(getInitials(user.name))}</div>`
               }
               <div class="min-w-0 flex-1 space-y-2">
@@ -1229,10 +1230,10 @@
                 : ""
             }
             ${
-              user.idCardImage
+              user.idCardImage && safeImageUrl(user.idCardImage)
                 ? `
               <div class="overflow-hidden rounded-lg border border-border bg-muted p-2.5">
-                <img src="${escapeHtml(user.idCardImage)}" alt="Uploaded college ID card" class="mx-auto max-h-48 rounded-sm border border-border bg-white object-contain" />
+                <img src="${escapeHtml(safeImageUrl(user.idCardImage))}" alt="Uploaded college ID card" class="mx-auto max-h-48 rounded-sm border border-border bg-white object-contain" />
               </div>
             `
                 : ""
@@ -1448,8 +1449,12 @@
         else if (e.key === "End") nextIdx = tabBtns.length - 1;
         if (nextIdx !== null) {
           e.preventDefault();
-          const nextId = tabBtns[nextIdx].getAttribute("data-profile-tab");
-          switchTab(nextId, `[data-profile-tab="${nextId}"]`);
+          const nextId = tabBtns[nextIdx].getAttribute("data-profile-tab") || "overview";
+          const safeNextId =
+            typeof CSS !== "undefined" && typeof CSS.escape === "function"
+              ? CSS.escape(nextId)
+              : nextId.replace(/["\\]/g, "\\$&");
+          switchTab(nextId, `[data-profile-tab="${safeNextId}"]`);
         }
       });
     });
