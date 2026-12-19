@@ -420,7 +420,7 @@
         !isFaculty && (idStatus === "Not Submitted" || idStatus === "Rejected");
 
       const clearanceStatusBadge = isFaculty
-        ? `<span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium ${user.emailVerified ? "border border-lab/30 bg-lab-soft text-lab" : "border border-copper/30 bg-copper-soft text-copper"}">${user.emailVerified ? "Email Verified" : "Email Pending"}</span>`
+        ? `<span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium border border-lab/30 bg-lab-soft text-lab">${user.facultyApproved || isAdmin ? "Approved" : "Pending Approval"}</span>`
         : `<span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium ${idMeta.cls}">${escapeHtml(idMeta.label)}</span>`;
 
       const secondClearanceBadge = isFaculty
@@ -694,15 +694,11 @@
                 </div>
 
                 ${
-                  isFaculty
+                  isFaculty || isAdmin
                     ? `
                   <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
-                    <span class="font-mono text-[0.6875rem] text-muted-foreground">Faculty: ${escapeHtml(user.facultyIdNumber || "—")}</span>
-                    ${
-                      user.emailVerified
-                        ? `<button type="button" data-goto-tab="reviews" class="cursor-pointer font-mono text-xs font-medium text-lab hover:underline">Review Student IDs &rarr;</button>`
-                        : `<button type="button" id="faculty-resend-verify-btn" class="cursor-pointer font-mono text-xs font-medium text-lab hover:underline">Resend Verification</button>`
-                    }
+                    <span class="font-mono text-[0.6875rem] text-muted-foreground">${isAdmin ? "Developer Admin" : `Faculty: ${escapeHtml(user.facultyIdNumber || "—")}`}</span>
+                    <button type="button" data-goto-tab="reviews" class="cursor-pointer font-mono text-xs font-medium text-lab hover:underline">Review Student IDs &rarr;</button>
                   </div>
                 `
                     : `
@@ -1146,8 +1142,8 @@
                 ${ICONS.shieldCheck("size-4 text-lab")}
                 <span>Clearance &amp; ID Verification</span>
               </h2>
-              <span class="rounded-full px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium ${isFaculty ? (user.emailVerified ? "border border-lab/30 bg-lab-soft text-lab" : "border border-copper/30 bg-copper-soft text-copper") : idMeta.cls}">
-                ${isFaculty ? (user.emailVerified ? "Email Verified" : "Pending Email") : escapeHtml(idMeta.label)}
+              <span class="rounded-full px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium ${isFaculty || isAdmin ? "border border-lab/30 bg-lab-soft text-lab" : idMeta.cls}">
+                ${isAdmin ? "Developer Admin" : isFaculty ? (user.facultyApproved ? "Approved Faculty" : "Faculty Account") : escapeHtml(idMeta.label)}
               </span>
             </div>
 

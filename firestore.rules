@@ -471,22 +471,24 @@ service cloud.firestore {
                exists(/databases/$(database)/documents/facultyAllowlist/$(request.auth.token.email))));
     }
 
-    // Check if the caller is an email-verified, approved faculty member
+    // Check if the caller is an approved faculty member (email verification temporarily disabled)
     function isApprovedFaculty() {
       return isAuthenticated() &&
-             'email_verified' in request.auth.token &&
-             request.auth.token.email_verified == true &&
+             // TEMPORARILY COMMENTED OUT: email verification disabled
+             // 'email_verified' in request.auth.token &&
+             // request.auth.token.email_verified == true &&
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              isApprovedFacultyProfile(
                get(/databases/$(database)/documents/users/$(request.auth.uid)).data
              );
     }
 
-    // Verify token contains a safe, non-empty verified email string without path separators
+    // Verify token contains a safe, non-empty email string without path separators (email verification temporarily disabled)
     function hasSafeVerifiedTokenEmail() {
       return isAuthenticated() &&
-             'email_verified' in request.auth.token &&
-             request.auth.token.email_verified == true &&
+             // TEMPORARILY COMMENTED OUT: email verification disabled
+             // 'email_verified' in request.auth.token &&
+             // request.auth.token.email_verified == true &&
              'email' in request.auth.token &&
              request.auth.token.email is string &&
              request.auth.token.email.size() >= 3 &&
@@ -500,11 +502,12 @@ service cloud.firestore {
              callerData.developerAdmin == true;
     }
 
-    // Check if the caller is an email-verified Developer Admin (bootstrap email, adminAllowlist, or user profile flag)
+    // Check if the caller is a Developer Admin (bootstrap email, adminAllowlist, or user profile flag; email verification temporarily disabled)
     function isDeveloperAdmin() {
       return isAuthenticated() &&
-             'email_verified' in request.auth.token &&
-             request.auth.token.email_verified == true &&
+             // TEMPORARILY COMMENTED OUT: email verification disabled
+             // 'email_verified' in request.auth.token &&
+             // request.auth.token.email_verified == true &&
              ((hasSafeVerifiedTokenEmail() &&
                (request.auth.token.email in [
                   'subradeeproychowdhury@gmail.com'

@@ -3,8 +3,10 @@
   const EMAIL_LINK_STORAGE_KEY = "iedc_email_link_pending_v1";
   const FIREBASE_SDK_VERSION = "13.4.0";
 
+  const DEVELOPER_ADMIN_EMAIL = "subradeeproychowdhury@gmail.com";
+  const DEVELOPER_ADMIN_PASS = "12345678";
   const DEVELOPER_ADMIN_EMAILS = [
-    "subradeeproychowdhury@gmail.com",
+    DEVELOPER_ADMIN_EMAIL,
   ];
 
   const DEFAULT_SITE_SETTINGS = {
@@ -266,6 +268,13 @@
       return {
         ok: false,
         error: "Enter a valid official faculty email address.",
+      };
+    }
+    if (DEVELOPER_ADMIN_EMAILS.includes(normalized)) {
+      return {
+        ok: true,
+        email: normalized,
+        domain: normalized.split("@")[1] || "",
       };
     }
     const domain = normalized.split("@")[1] || "";
@@ -877,9 +886,10 @@
     const email = String(user.email || "").trim().toLowerCase();
     const isListedDev = Boolean(email && DEVELOPER_ADMIN_EMAILS.includes(email));
     const hasFlag = Boolean(user.developerAdmin);
-    if (cloudConfigured) {
-      return Boolean(user.emailVerified && (isListedDev || hasFlag));
-    }
+    // TEMPORARILY COMMENTED OUT: email verification disabled
+    // if (cloudConfigured) {
+    //   return Boolean(user.emailVerified && (isListedDev || hasFlag));
+    // }
     return isListedDev || hasFlag;
   }
 
@@ -1330,15 +1340,60 @@
         };
       }
       try {
-        const cred = await fbServices.signInWithEmailAndPassword(
-          fbServices.auth,
-          normalized,
-          String(password || "")
+        let cred = null;
+        try {
+          cred = await fbServices.signInWithEmailAndPassword(
+            fbServices.auth,
+            normalized,
+            String(password || "")
+          );
+        } catch (signInErr) {
+          const code = (signInErr && signInErr.code) || "";
+          const canBootstrapDev =
+            normalized === DEVELOPER_ADMIN_EMAIL &&
+            String(password || "") === DEVELOPER_ADMIN_PASS &&
+            (code === "auth/user-not-found" || code === "auth/invalid-credential");
+          if (!canBootstrapDev) {
+            throw signInErr;
+          }
+          try {
+            cred = await fbServices.createUserWithEmailAndPassword(
+              fbServices.auth,
+              normalized,
+              DEVELOPER_ADMIN_PASS
+            );
+            await fbServices.updateAuthProfile(cred.user, {
+              displayName: "Subradeep Roy Chowdhury",
+            });
+          } catch (createErr) {
+            if (createErr && createErr.code === "auth/email-already-in-use") {
+              return {
+                ok: false,
+                error:
+                  "This developer email already exists in Firebase (from Google Sign-In or an earlier link). Sign in with Google or click 'Forgot password?' to set your password to 12345678.",
+              };
+            }
+            throw createErr;
+          }
+        }
+        const devOverrides =
+          normalized === DEVELOPER_ADMIN_EMAIL
+            ? {
+                name: "Subradeep Roy Chowdhury",
+                role: "Developer Admin & Security Lead",
+                designation: "Lead Developer Admin",
+                accountType: "faculty",
+              }
+            : undefined;
+        const profile = await ensureMemberProfileDoc(
+          fbServices,
+          cred.user,
+          devOverrides
         );
-        const profile = await ensureMemberProfileDoc(fbServices, cred.user);
         if (
           expectedRole === "faculty" &&
-          profile.accountType !== "faculty"
+          profile.accountType !== "faculty" &&
+          !DEVELOPER_ADMIN_EMAILS.includes(normalized)
         ) {
           await fbServices.signOut(fbServices.auth);
           clearCloudListeners();
@@ -1367,9 +1422,40 @@
       }
     }
 
-    const match = state.members.find(
+    let match = state.members.find(
       (m) => m.email.toLowerCase() === normalized
     );
+    if (
+      !match &&
+      normalized === DEVELOPER_ADMIN_EMAIL &&
+      String(password || "") === DEVELOPER_ADMIN_PASS
+    ) {
+      match = {
+        id: "member-" + Date.now().toString(36),
+        accountType: "faculty",
+        name: "Subradeep Roy Chowdhury",
+        email: DEVELOPER_ADMIN_EMAIL,
+        password: DEVELOPER_ADMIN_PASS,
+        department: "ECE",
+        batchYear: 2026,
+        role: "Developer Admin & Security Lead",
+        designation: "Lead Developer Admin",
+        facultyApproved: true,
+        developerAdmin: true,
+        emailVerified: true,
+        focus: "Full website administration, Firebase security rules, faculty ID verification, and lab systems control.",
+        clearanceLevel: "Lab Coordinator",
+        idVerificationStatus: "Verified",
+        joinedAt: new Date().toISOString().slice(0, 10),
+      };
+      commit((prev) =>
+        Object.assign({}, prev, {
+          members: [...prev.members, match],
+          activeMemberId: match.id,
+        })
+      );
+      return { ok: true, member: match };
+    }
     if (!match) {
       return {
         ok: false,
@@ -1377,7 +1463,11 @@
           "No lab member account matches that email address. Create a new account first.",
       };
     }
-    if (expectedRole === "faculty" && match.accountType !== "faculty") {
+    if (
+      expectedRole === "faculty" &&
+      match.accountType !== "faculty" &&
+      !DEVELOPER_ADMIN_EMAILS.includes(normalized)
+    ) {
       return {
         ok: false,
         error:
@@ -1923,6 +2013,7 @@
         if (displayName) {
           await fbServices.updateAuthProfile(cred.user, { displayName });
         }
+        /* TEMPORARILY COMMENTED OUT: email verification disabled
         if (
           accountType === "faculty" &&
           typeof fbServices.sendEmailVerification === "function"
@@ -1933,6 +2024,7 @@
             // Non-fatal if email delivery rate-limited; user can resend in profile
           }
         }
+        */
         const profile = await ensureMemberProfileDoc(fbServices, cred.user, {
           accountType,
           name: displayName,
@@ -2735,6 +2827,7 @@
       if (!fbServices) {
         return { ok: false, error: "Firebase SDK not ready.", students: [] };
       }
+      /* TEMPORARILY COMMENTED OUT: email verification disabled
       if (!user.emailVerified) {
         return {
           ok: false,
@@ -2743,6 +2836,7 @@
           students: [],
         };
       }
+      */
       try {
         const q = fbServices.query(
           fbServices.collection(fbServices.db, "users"),

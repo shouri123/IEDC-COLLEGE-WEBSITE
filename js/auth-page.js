@@ -22,7 +22,8 @@
 
   const urlParams = new URLSearchParams(window.location.search);
   let selectedRole = urlParams.get("role") === "faculty" ? "faculty" : "student";
-  let authMethod = urlParams.get("method") === "password" ? "password" : "email_link";
+  // TEMPORARILY COMMENTED OUT: email link & OTP verification disabled; use password login directly
+  let authMethod = "password"; // urlParams.get("method") === "password" ? "password" : "email_link";
   let showPassword = false;
   let showRecoveryHint = false;
   let formError = "";
@@ -217,22 +218,11 @@
               </div>
             </div>
 
+            /* TEMPORARILY COMMENTED OUT: Email Verification Link & OTP method switcher disabled for now
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="inline-flex items-center rounded-lg border border-border bg-background p-1" role="group" aria-label="Verification method">
-                <button type="button" id="method-link-btn" aria-pressed="${isLinkMode ? "true" : "false"}" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${isLinkMode ? "bg-lab-soft text-lab" : "text-muted-foreground hover:text-foreground"}">
-                  ${ICONS.mail("size-3.5 shrink-0")}
-                  <span>Email Verification Link</span>
-                </button>
-                <button type="button" id="method-pw-btn" aria-pressed="${!isLinkMode ? "true" : "false"}" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${!isLinkMode ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}">
-                  ${ICONS.keyRound("size-3.5 shrink-0")}
-                  <span>Password</span>
-                </button>
-              </div>
-              <span class="font-mono text-[11px] text-muted-foreground">
-                ${isLinkMode ? "Free Firebase email link" : "Password sign-in"}
-              </span>
+              <div class="inline-flex items-center rounded-lg border border-border bg-background p-1" role="group" aria-label="Verification method"> ... </div>
             </div>
-
+            */
             ${
               isFaculty
                 ? `
@@ -241,12 +231,12 @@
                 <div>
                   <p class="font-semibold text-foreground">Official Faculty Email Required</p>
                   <p class="mt-0.5 text-muted-foreground">
-                    Use your institutional faculty email (<code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">${escapeHtml(allowedDomainText)}</code>). Personal Gmail/Yahoo addresses are rejected, and a Firebase verification link is sent to your inbox.
+                    Use your institutional faculty email (<code class="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground">${escapeHtml(allowedDomainText)}</code>). Personal Gmail/Yahoo addresses are rejected (except authorized Developer Admin accounts).
                   </p>
                 </div>
               </div>
             `
-                : `<p class="text-xs text-muted-foreground">${isLinkMode ? "Enter your email to receive a secure Firebase verification link. Fields marked * are required." : "Fields marked * are required."}</p>`
+                : `<p class="text-xs text-muted-foreground">Fields marked * are required.</p>`
             }
           </div>
 
@@ -575,9 +565,11 @@
                   : `New ${isFaculty ? "faculty mentor" : "student builder"} joining the lab? <a href="signup.html${roleSuffix}" class="font-medium text-lab underline underline-offset-4 hover:text-foreground">Create a ${isFaculty ? "faculty" : "lab"} account</a>.`
               }
             </span>
+            <!-- TEMPORARILY COMMENTED OUT: 6-Digit OTP UI disabled
             <a href="verify-otp.html${draft.email ? `?target=${encodeURIComponent(draft.email)}` : ""}" class="font-mono text-[11px] font-medium text-lab underline underline-offset-4 hover:text-foreground">
               6-Digit OTP UI &rarr;
             </a>
+            -->
           </div>
         </section>
 
@@ -1234,5 +1226,6 @@
   });
 
   render();
-  handleIncomingEmailLink();
+  // TEMPORARILY COMMENTED OUT: handleIncomingEmailLink disabled while email verification is disabled
+  // handleIncomingEmailLink();
 })();

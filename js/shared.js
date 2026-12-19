@@ -530,6 +530,7 @@
       href: "login.html",
       kind: "route",
     },
+    /* TEMPORARILY COMMENTED OUT: 6-Digit OTP UI disabled
     {
       id: "dest-otp-verify",
       label: "6-Digit OTP Verification",
@@ -537,6 +538,7 @@
       href: "verify-otp.html",
       kind: "route",
     },
+    */
     {
       id: "dest-admin",
       label: "Developer Admin Control Panel",

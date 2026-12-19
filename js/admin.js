@@ -92,7 +92,7 @@
         </div>
         <h1 class="font-heading text-2xl font-bold text-foreground">Developer Admin Control Panel</h1>
         <p class="mt-2 text-sm text-muted-foreground">
-          Sign in with an authorized, email-verified IEDC Developer Admin account to manage student ID verifications, user roles, project listings, lab bookings, and website configuration.
+          Sign in with an authorized IEDC Developer Admin account to manage student ID verifications, user roles, project listings, lab bookings, and website configuration.
         </p>
         <div class="mt-6 flex flex-wrap justify-center gap-3">
           <a href="login.html" class="inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab">Sign In as Developer Admin</a>
@@ -110,7 +110,7 @@
         </div>
         <h1 class="font-heading text-2xl font-bold text-foreground">Developer Admin Access Required</h1>
         <p class="mt-2 text-sm text-muted-foreground">
-          You are signed in as <span class="font-mono text-foreground">${escapeHtml(user.email || user.name)}</span>${user.emailVerified ? "" : " (email unverified)"}. Full website administration is restricted to verified IEDC Developer Admins.
+          You are signed in as <span class="font-mono text-foreground">${escapeHtml(user.email || user.name)}</span>. Full website administration is restricted to authorized IEDC Developer Admins.
         </p>
         <div class="mt-6 flex flex-wrap justify-center gap-3">
           <a href="profile.html" class="inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-lab">Open Member Workbench</a>
