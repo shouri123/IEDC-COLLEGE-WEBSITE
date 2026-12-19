@@ -243,6 +243,9 @@
       githubUrl: /^https?:\/\//i.test(String(profile.githubUrl || "").trim())
         ? String(profile.githubUrl || "").trim().slice(0, 200)
         : "",
+      avatarImage: isValidIdDataUrl(String(profile.avatarImage || ""))
+        ? String(profile.avatarImage)
+        : "",
       updatedAt: new Date().toISOString(),
     };
     fb.setDoc(fb.doc(fb.db, "memberDirectory", uid), dirPayload).catch(() => {
@@ -529,6 +532,19 @@
     return compressImageFile(file, {
       label: "college ID card image",
       maxDataUrlLength: 220000,
+    });
+  }
+
+  function compressAvatarImage(file) {
+    return compressImageFile(file, {
+      label: "profile picture",
+      maxDataUrlLength: 85000,
+      attempts: [
+        { maxDim: 320, quality: 0.82 },
+        { maxDim: 256, quality: 0.72 },
+        { maxDim: 192, quality: 0.62 },
+        { maxDim: 144, quality: 0.5 },
+      ],
     });
   }
 
@@ -2148,7 +2164,17 @@
         focus: String(patch.focus ?? cloudUser.focus ?? "")
           .trim()
           .slice(0, 400),
-        githubUrl: String(patch.githubUrl || "").trim().slice(0, 200),
+        githubUrl: String(
+          patch.githubUrl !== undefined ? patch.githubUrl : cloudUser.githubUrl || ""
+        )
+          .trim()
+          .slice(0, 200),
+        avatarImage:
+          patch.avatarImage !== undefined
+            ? isValidIdDataUrl(String(patch.avatarImage || ""))
+              ? String(patch.avatarImage)
+              : ""
+            : String(cloudUser.avatarImage || ""),
         updatedAt: new Date().toISOString(),
       };
 
@@ -3537,6 +3563,7 @@
     updateProfile,
     submitIdVerification,
     compressIdCardImage,
+    compressAvatarImage,
     compressProjectImage,
     listPendingStudentVerifications,
     reviewStudentIdVerification,

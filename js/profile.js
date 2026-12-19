@@ -660,9 +660,11 @@
           <aside aria-label="Member profile and lab clearance" class="flex flex-col gap-6 lg:col-span-4">
             <article class="studio-surface-card studio-crosshair rounded-xl border border-border bg-card p-6 flex flex-col gap-5">
               <div class="flex items-start gap-4">
-                <div aria-hidden="true" class="flex size-14 shrink-0 items-center justify-center rounded-lg border border-lab/30 bg-lab-soft font-heading text-lg font-bold text-lab">
-                  ${escapeHtml(getInitials(user.name))}
-                </div>
+                ${
+                  user.avatarImage
+                    ? `<img src="${escapeHtml(user.avatarImage)}" alt="${escapeHtml(user.name)}" class="size-14 shrink-0 rounded-lg border border-lab/30 object-cover" />`
+                    : `<div aria-hidden="true" class="flex size-14 shrink-0 items-center justify-center rounded-lg border border-lab/30 bg-lab-soft font-heading text-lg font-bold text-lab">${escapeHtml(getInitials(user.name))}</div>`
+                }
                 <div class="min-w-0 flex flex-col gap-0.5">
                   <h2 class="truncate font-heading text-lg font-bold text-foreground">${escapeHtml(user.name)}</h2>
                   <p class="text-xs text-muted-foreground">${
@@ -1143,6 +1145,30 @@
                 ? `<div role="status" class="mb-4 flex items-center gap-2 rounded-lg border border-lab/35 bg-lab-soft/45 p-3 text-xs font-medium text-foreground">${ICONS.checkCircle("size-4 text-lab")}<span>${escapeHtml(settingsMsg)}</span></div>`
                 : ""
             }
+            <div class="mb-5 flex flex-wrap items-center gap-4 rounded-xl border border-border bg-background p-4">
+              ${
+                user.avatarImage
+                  ? `<img src="${escapeHtml(user.avatarImage)}" alt="${escapeHtml(user.name)}" class="size-14 shrink-0 rounded-lg border border-lab/30 object-cover" />`
+                  : `<div aria-hidden="true" class="flex size-14 shrink-0 items-center justify-center rounded-lg border border-lab/30 bg-lab-soft font-heading text-xl font-bold text-lab">${escapeHtml(getInitials(user.name))}</div>`
+              }
+              <div class="min-w-0 flex-1 space-y-2">
+                <div>
+                  <p class="text-sm font-semibold text-foreground">Profile Picture</p>
+                  <p class="text-xs text-muted-foreground">Upload a square or portrait photo (JPEG, PNG, or WebP). Automatically optimized.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for="profile-avatar-input" class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-lab">
+                    <span>${user.avatarImage ? "Change Photo" : "Upload Photo"}</span>
+                  </label>
+                  <input id="profile-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" />
+                  ${
+                    user.avatarImage
+                      ? `<button type="button" id="profile-avatar-remove-btn" class="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:text-destructive">Remove</button>`
+                      : ""
+                  }
+                </div>
+              </div>
+            </div>
             <form id="profile-settings-form" class="space-y-4">
               <div class="grid gap-4 sm:grid-cols-2">
                 <div class="space-y-1.5">
@@ -1707,6 +1733,35 @@
           showInlineIdForm = false;
           idFormSuccess = "College ID submitted for coordinator review.";
         }
+        render();
+      });
+    }
+
+    // Profile Avatar Upload & Remove
+    const avatarInput = document.getElementById("profile-avatar-input");
+    if (avatarInput && auth.compressAvatarImage) {
+      avatarInput.addEventListener("change", async () => {
+        const file = avatarInput.files && avatarInput.files[0];
+        if (!file) return;
+        const compressed = await auth.compressAvatarImage(file);
+        if (!compressed || !compressed.ok) {
+          settingsMsg = (compressed && compressed.error) || "Could not process profile picture.";
+          render();
+          return;
+        }
+        const res = await auth.updateProfile({ avatarImage: compressed.dataUrl });
+        settingsMsg = res && res.ok === false ? res.error : "Profile picture updated.";
+        renderHeader(null);
+        render();
+      });
+    }
+
+    const avatarRemoveBtn = document.getElementById("profile-avatar-remove-btn");
+    if (avatarRemoveBtn) {
+      avatarRemoveBtn.addEventListener("click", async () => {
+        const res = await auth.updateProfile({ avatarImage: "" });
+        settingsMsg = res && res.ok === false ? res.error : "Profile picture removed.";
+        renderHeader(null);
         render();
       });
     }

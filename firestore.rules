@@ -22,6 +22,7 @@ rules_version = '2';
 //   - updatedAt: timestamp | string (optional, if string max 40 chars)
 //   - collegeIdNumber: string (optional, 0..40 chars; >= 2 chars when idVerificationStatus == 'Pending Review')
 //   - idCardImage: string (optional, "" or base64 data URL matching ^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$, max 300000 chars; >= 30 chars when idVerificationStatus == 'Pending Review')
+//   - avatarImage: string (optional, "" or base64 data URL matching ^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$, max 300000 chars)
 //   - idVerificationStatus: string (optional, one of 'Not Submitted', 'Pending Review', 'Verified', 'Rejected'; cannot be set to 'Verified' or overwritten once 'Verified' by student owner)
 //   - idSubmittedAt: timestamp | string (optional, if string max 40 chars)
 //   - accountType: string (optional, 'student' or 'faculty'; immutable on owner update)
@@ -43,6 +44,7 @@ rules_version = '2';
 //   - role: string (required, 1..80 chars)
 //   - accountType: string (required, 'student' or 'faculty')
 //   - githubUrl: string (optional, 0..200 chars)
+//   - avatarImage: string (optional, "" or base64 data URL matching ^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$, max 300000 chars)
 //   - updatedAt: timestamp | string (required, if string max 40 chars)
 //
 // Collection: facultyAllowlist
@@ -425,6 +427,15 @@ service cloud.firestore {
                data.idCardImage.matches('^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')));
     }
 
+    // Validate optional profile avatar image (empty string or bounded base64 data URL)
+    function isValidAvatarImage(data) {
+      return !('avatarImage' in data) ||
+             (data.avatarImage is string &&
+              data.avatarImage.size() <= 300000 &&
+              (data.avatarImage == '' ||
+               data.avatarImage.matches('^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')));
+    }
+
     // Ensure non-empty College ID number and data-URL card image are provided for review
     function hasValidIdSubmissionEvidence(data) {
       return 'collegeIdNumber' in data &&
@@ -541,6 +552,7 @@ service cloud.firestore {
         'updatedAt',
         'collegeIdNumber',
         'idCardImage',
+        'avatarImage',
         'idVerificationStatus',
         'idSubmittedAt',
         'accountType',
@@ -587,6 +599,7 @@ service cloud.firestore {
              (!('updatedAt' in data) || isValidTimestampOrString(data.updatedAt, 40)) &&
              isValidOptionalString(data, 'collegeIdNumber', 40) &&
              isValidIdCardImage(data) &&
+             isValidAvatarImage(data) &&
              (!('idVerificationStatus' in data) ||
               (data.idVerificationStatus is string &&
                data.idVerificationStatus in ['Not Submitted', 'Pending Review', 'Verified', 'Rejected'])) &&
@@ -612,6 +625,7 @@ service cloud.firestore {
         'role',
         'accountType',
         'githubUrl',
+        'avatarImage',
         'updatedAt'
       ];
       let requiredKeys = [
@@ -637,6 +651,7 @@ service cloud.firestore {
              data.accountType is string &&
              data.accountType in ['student', 'faculty'] &&
              isValidOptionalString(data, 'githubUrl', 200) &&
+             isValidAvatarImage(data) &&
              isValidTimestampOrString(data.updatedAt, 40);
     }
 

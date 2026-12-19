@@ -907,9 +907,11 @@
           href="profile.html"
           class="nav-text-btn ${isProfile ? "is-active" : "nav-text-btn-strong"}"
         >
-          <span aria-hidden="true" class="inline-flex size-4.5 items-center justify-center rounded-full bg-lab font-mono text-[10px] font-semibold text-white">
-            ${escapeHtml((user.name[0] || "M").toUpperCase())}
-          </span>
+          ${
+            user.avatarImage
+              ? `<img src="${escapeHtml(user.avatarImage)}" alt="" class="size-4.5 rounded-full object-cover" />`
+              : `<span aria-hidden="true" class="inline-flex size-4.5 items-center justify-center rounded-full bg-lab font-mono text-[10px] font-semibold text-white">${escapeHtml((user.name[0] || "M").toUpperCase())}</span>`
+          }
           <span class="max-w-22 truncate">${escapeHtml(user.name.split(" ")[0])}</span>
           ${
             savedSlugs.length > 0
