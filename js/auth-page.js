@@ -259,11 +259,11 @@
               </div>
             </div>
 
-            /* TEMPORARILY COMMENTED OUT: Email Verification Link & OTP method switcher disabled for now
+            <!-- TEMPORARILY COMMENTED OUT: Email Verification Link & OTP method switcher disabled for now
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="inline-flex items-center rounded-lg border border-border bg-background p-1" role="group" aria-label="Verification method"> ... </div>
             </div>
-            */
+            -->
             ${
               isDeveloper
                 ? `
@@ -272,7 +272,7 @@
                 <div>
                   <p class="font-semibold text-foreground">Fixed Developer Admin Account</p>
                   <p class="mt-0.5 text-muted-foreground">
-                    Signed in as <strong class="text-foreground">${escapeHtml(DEV_FIXED_NAME)}</strong> with full website and faculty review controls.
+                    Sign in as <strong class="text-foreground">${escapeHtml(DEV_FIXED_NAME)}</strong> with full website and faculty review controls.
                   </p>
                 </div>
               </div>
