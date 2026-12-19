@@ -36,6 +36,7 @@
   let idFormError = "";
   let idFormSuccess = "";
   let idSubmitting = false;
+  let pendingIdNumber = "";
   let pendingIdUpload = {
     dataUrl: "",
     fileName: "",
@@ -280,7 +281,7 @@
             <div class="grid gap-3 ${isCompact ? "" : "sm:grid-cols-2"}">
               <div class="space-y-1">
                 <label for="profile-id-number" class="block text-xs font-medium text-foreground">College ID / Roll Number</label>
-                <input id="profile-id-number" name="collegeIdNumber" type="text" required maxlength="40" value="${escapeHtml(user.collegeIdNumber || "")}" placeholder="e.g. 12024054006058" class="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                <input id="profile-id-number" name="collegeIdNumber" type="text" required maxlength="40" value="${escapeHtml(pendingIdNumber || user.collegeIdNumber || "")}" placeholder="e.g. 12024054006058" class="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
               </div>
               <div class="space-y-1">
                 <label for="profile-id-file" class="block text-xs font-medium text-foreground">ID Card Photo (JPG/PNG/WebP)</label>
@@ -1675,9 +1676,18 @@
     });
 
     // College ID Card Upload & Submission
+    const profileIdNumEl = document.getElementById("profile-id-number");
+    if (profileIdNumEl) {
+      profileIdNumEl.addEventListener("input", () => {
+        pendingIdNumber = profileIdNumEl.value || "";
+      });
+    }
+
     const profileIdFileEl = document.getElementById("profile-id-file");
     if (profileIdFileEl) {
       profileIdFileEl.addEventListener("change", async (e) => {
+        const curNumEl = document.getElementById("profile-id-number");
+        if (curNumEl) pendingIdNumber = curNumEl.value || "";
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         idFormError = "";
@@ -1703,7 +1713,8 @@
         e.preventDefault();
         if (idSubmitting) return;
         const numInput = document.getElementById("profile-id-number");
-        const idNum = String(numInput ? numInput.value : "").trim();
+        const idNum = String(numInput ? numInput.value : pendingIdNumber).trim();
+        pendingIdNumber = idNum;
         idFormError = "";
         idFormSuccess = "";
 
@@ -1729,6 +1740,7 @@
         if (!res.ok) {
           idFormError = res.error || "Unable to submit College ID.";
         } else {
+          pendingIdNumber = "";
           pendingIdUpload = { dataUrl: "", fileName: "", byteSize: 0 };
           showInlineIdForm = false;
           idFormSuccess = "College ID submitted for coordinator review.";
