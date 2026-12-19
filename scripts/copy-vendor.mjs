@@ -20,6 +20,10 @@ const assets = [
     dest: path.join(outDir, "ScrollTrigger.min.js"),
   },
   {
+    src: path.join(rootDir, "node_modules", "gsap", "dist", "Flip.min.js"),
+    dest: path.join(outDir, "Flip.min.js"),
+  },
+  {
     src: path.join(rootDir, "node_modules", "motion", "dist", "motion.js"),
     dest: path.join(outDir, "motion.js"),
   },
