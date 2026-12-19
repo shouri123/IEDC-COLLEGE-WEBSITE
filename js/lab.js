@@ -1712,8 +1712,9 @@
 
     const tabDefs = [
       { id: "live", label: "Dynamic Form" },
-      { id: "validate", label: "Verify CLI" },
-      { id: "template", label: "data.js Template" },
+      // TEMPORARILY COMMENTED OUT: hidden for now
+      // { id: "validate", label: "Verify CLI" },
+      // { id: "template", label: "data.js Template" },
     ];
 
     toolkitRoot.innerHTML = `
