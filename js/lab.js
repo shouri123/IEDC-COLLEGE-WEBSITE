@@ -449,11 +449,21 @@
       return true;
     });
 
+    if (equipmentCatalog.length === 0) {
+      equipGridEl.innerHTML = `
+        <div class="col-span-full flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card p-10 text-center">
+          <p class="font-heading text-sm font-semibold text-foreground">No equipment &amp; instrumentation listed yet</p>
+          <p class="text-xs text-muted-foreground">Lab coordinators can populate verified bench instruments and availability here once catalogued.</p>
+        </div>
+      `;
+      return;
+    }
+
     if (visible.length === 0) {
       equipGridEl.innerHTML = `
         <div class="col-span-full flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card p-10 text-center">
           <p class="font-heading text-sm font-semibold text-foreground">No instruments match this filter</p>
-          <p class="text-xs text-muted-foreground">Try resetting category or availability filters to inspect all 9 makerspace instruments.</p>
+          <p class="text-xs text-muted-foreground">Try resetting category or availability filters to inspect all ${equipmentCatalog.length} makerspace instruments.</p>
           <button type="button" id="eq-reset-btn" class="mt-2 inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-background px-3 text-xs font-medium hover:bg-muted">Reset Filters</button>
         </div>
       `;

@@ -313,16 +313,22 @@
     const rowsHtml = bays
       .map((bay) => {
         const bayItems = catalog.filter((eq) => eq.bayTitle === bay.title);
-        const total = bayItems.length || 3;
-        const available = bayItems.filter((eq) => eq.status === "Available").length;
-        const openCount = bayItems.length > 0 ? available : bay.status === "Available" ? 2 : 1;
-        const ratio = Math.max(0.15, Math.min(1, openCount / total));
         const isAvailable = bay.status === "Available";
+        const countLabel =
+          bayItems.length > 0
+            ? `${bayItems.filter((eq) => eq.status === "Available").length} / ${bayItems.length} open`
+            : bay.status || "Operational";
+        const ratio =
+          bayItems.length > 0
+            ? Math.max(0.15, Math.min(1, bayItems.filter((eq) => eq.status === "Available").length / bayItems.length))
+            : isAvailable
+              ? 1
+              : 0.4;
         return `
           <a href="lab.html?tool=${encodeURIComponent(bay.title)}#book" class="group block rounded-lg border border-transparent p-2 -mx-2 transition-colors hover:border-border hover:bg-background">
             <div class="flex items-center justify-between gap-2 text-xs">
               <span class="font-medium text-muted-foreground transition-colors group-hover:text-foreground">${escapeHtml(bay.shortLabel || bay.title)}</span>
-              <span class="font-mono font-semibold tabular-nums ${isAvailable ? "text-foreground" : "text-copper"}">${openCount} / ${total} open</span>
+              <span class="font-mono font-semibold tabular-nums ${isAvailable ? "text-foreground" : "text-copper"}">${escapeHtml(countLabel)}</span>
             </div>
             <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
               <div data-lab-bar-ratio="${ratio.toFixed(2)}" class="h-full origin-left rounded-full ${isAvailable ? "bg-lab" : "bg-copper"}" style="transform: scaleX(${ratio.toFixed(2)})"></div>
@@ -347,7 +353,7 @@
         </div>
 
         <a href="lab.html#equipment" class="mt-1 inline-flex items-center justify-between border-t border-border pt-3 font-mono text-[0.6875rem] font-medium text-lab hover:underline">
-          <span>Explore 9 lab instruments</span>
+          <span>${catalog.length > 0 ? `Explore ${catalog.length} lab instruments` : "Open Lab &amp; Equipment"}</span>
           ${ICONS.arrowRight("size-3.5")}
         </a>
       </section>
