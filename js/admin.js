@@ -95,7 +95,7 @@
           Sign in with an authorized IEDC Developer Admin account to manage student ID verifications, user roles, project listings, lab bookings, and website configuration.
         </p>
         <div class="mt-6 flex flex-wrap justify-center gap-3">
-          <a href="login.html" class="inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab">Sign In as Developer Admin</a>
+          <a href="login.html?role=developer" class="inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-lab">Sign In as Developer Admin</a>
           <a href="developers.html" class="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-5 text-sm font-medium hover:bg-muted">Back to Developers</a>
         </div>
       </div>

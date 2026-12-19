@@ -38,8 +38,19 @@
     "Lab In-Charge",
   ];
 
+  const DEV_FIXED_NAME = "Subradeep Roy Chowdhury";
+  const DEV_FIXED_EMAIL =
+    (auth.DEVELOPER_ADMIN_EMAILS && auth.DEVELOPER_ADMIN_EMAILS[0]) ||
+    "subradeeproychowdhury@gmail.com";
+
   const urlParams = new URLSearchParams(window.location.search);
-  let selectedRole = urlParams.get("role") === "faculty" ? "faculty" : "student";
+  const reqRole = urlParams.get("role");
+  let selectedRole =
+    reqRole === "faculty"
+      ? "faculty"
+      : reqRole === "developer"
+        ? "developer"
+        : "student";
   // TEMPORARILY COMMENTED OUT: email link & OTP verification disabled; use password login directly
   let authMethod = "password"; // urlParams.get("method") === "password" ? "password" : "email_link";
   let showPassword = false;
@@ -143,13 +154,18 @@
     const user = auth.getUser();
     const isCloud = auth.isCloudEnabled ? auth.isCloudEnabled() : false;
     const isFaculty = selectedRole === "faculty";
+    const isDeveloper = selectedRole === "developer";
     const facultyCfg = auth.getFacultyConfig
       ? auth.getFacultyConfig()
       : { allowedDomains: ["college.edu"] };
     const allowedDomainText = (facultyCfg.allowedDomains || ["college.edu"])
       .map((d) => `@${d}`)
       .join(", ");
-    const roleSuffix = isFaculty ? "?role=faculty" : "";
+    const roleSuffix = isFaculty
+      ? "?role=faculty"
+      : isDeveloper
+        ? "?role=developer"
+        : "";
 
     const isLinkMode = authMethod === "email_link";
     const isLinkSent = isLinkMode && emailLinkState.step === "sent";
@@ -161,16 +177,18 @@
     root.innerHTML = `
       <div class="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-border/80 pb-6">
         <div>
-          <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-lab">IEDC Hardware Lab · ${isFaculty ? "Faculty &amp; Mentor Portal" : "Member Access"}</p>
+          <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-lab">IEDC Hardware Lab · ${isDeveloper ? "Developer Admin Access" : isFaculty ? "Faculty &amp; Mentor Portal" : "Member Access"}</p>
           <h1 class="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             ${
-              isSignUp
-                ? isFaculty
-                  ? "Create your faculty advisor account"
-                  : "Create your lab builder account"
-                : isFaculty
-                  ? "Faculty sign-in with official email"
-                  : "Sign in to your lab workbench"
+              isDeveloper
+                ? "Developer Admin Sign-In"
+                : isSignUp
+                  ? isFaculty
+                    ? "Create your faculty advisor account"
+                    : "Create your lab builder account"
+                  : isFaculty
+                    ? "Faculty sign-in with official email"
+                    : "Sign in to your lab workbench"
             }
           </h1>
         </div>
@@ -217,21 +235,26 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <h2 class="font-heading text-lg font-semibold text-foreground">
                 ${
-                  isSignUp
-                    ? isFaculty
-                      ? "Faculty &amp; Mentor Registration"
-                      : "Student Builder Registration"
-                    : isFaculty
-                      ? "Faculty Credentials"
-                      : "Member Credentials"
+                  isDeveloper
+                    ? "Developer Credentials"
+                    : isSignUp
+                      ? isFaculty
+                        ? "Faculty &amp; Mentor Registration"
+                        : "Student Builder Registration"
+                      : isFaculty
+                        ? "Faculty Credentials"
+                        : "Member Credentials"
                 }
               </h2>
               <div role="group" aria-label="Account role" class="inline-flex items-center rounded-lg border border-border bg-secondary p-1">
-                <button type="button" id="role-student-btn" aria-pressed="${!isFaculty ? "true" : "false"}" class="inline-flex h-8 cursor-pointer items-center rounded-md px-3 text-xs font-medium transition-colors ${!isFaculty ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"}">
+                <button type="button" id="role-student-btn" aria-pressed="${selectedRole === "student" ? "true" : "false"}" class="inline-flex h-8 cursor-pointer items-center rounded-md px-3 text-xs font-medium transition-colors ${selectedRole === "student" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"}">
                   Student
                 </button>
                 <button type="button" id="role-faculty-btn" aria-pressed="${isFaculty ? "true" : "false"}" class="inline-flex h-8 cursor-pointer items-center rounded-md px-3 text-xs font-medium transition-colors ${isFaculty ? "bg-card text-lab shadow-2xs" : "text-muted-foreground hover:text-foreground"}">
                   Faculty
+                </button>
+                <button type="button" id="role-developer-btn" aria-pressed="${isDeveloper ? "true" : "false"}" class="inline-flex h-8 cursor-pointer items-center rounded-md px-3 text-xs font-medium transition-colors ${isDeveloper ? "bg-card text-copper shadow-2xs" : "text-muted-foreground hover:text-foreground"}">
+                  Developer
                 </button>
               </div>
             </div>
@@ -242,8 +265,20 @@
             </div>
             */
             ${
-              isFaculty
+              isDeveloper
                 ? `
+              <div class="flex items-start gap-2.5 rounded-lg border border-copper/35 bg-copper-soft p-3 text-xs">
+                ${ICONS.shieldCheck("mt-0.5 size-4 shrink-0 text-copper")}
+                <div>
+                  <p class="font-semibold text-foreground">Fixed Developer Admin Account</p>
+                  <p class="mt-0.5 text-muted-foreground">
+                    Signed in as <strong class="text-foreground">${escapeHtml(DEV_FIXED_NAME)}</strong> with full website and faculty review controls.
+                  </p>
+                </div>
+              </div>
+            `
+                : isFaculty
+                  ? `
               <div class="flex items-start gap-2.5 rounded-lg border border-lab/30 bg-lab-soft/45 p-3 text-xs">
                 ${ICONS.shieldCheck("mt-0.5 size-4 shrink-0 text-lab")}
                 <div>
@@ -254,7 +289,7 @@
                 </div>
               </div>
             `
-                : `<p class="text-xs text-muted-foreground">Fields marked * are required.</p>`
+                  : `<p class="text-xs text-muted-foreground">Fields marked * are required.</p>`
             }
           </div>
 
@@ -274,6 +309,21 @@
               : ""
           }
 
+          ${
+            isSignUp && isDeveloper
+              ? `
+            <div class="rounded-xl border border-copper/35 bg-copper-soft/50 p-5 text-sm">
+              <p class="font-heading font-semibold text-foreground">Developer account is pre-configured</p>
+              <p class="mt-1 text-xs text-muted-foreground">
+                The Developer Admin account for <strong class="text-foreground">${escapeHtml(DEV_FIXED_NAME)}</strong> (<span class="font-mono">${escapeHtml(DEV_FIXED_EMAIL)}</span>) does not need separate registration. Use the Developer Sign-In page with your fixed password.
+              </p>
+              <a href="login.html?role=developer" class="mt-4 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors hover:bg-lab">
+                <span>Go to Developer Sign-In</span>
+                ${ICONS.arrowRight("size-3.5")}
+              </a>
+            </div>
+          `
+              : `
           <form id="auth-form" novalidate class="space-y-5">
             ${
               isSignUp && !hideStandardFields
@@ -388,7 +438,20 @@
                 </div>
               </div>
             `
-                    : `
+                    : isDeveloper
+                      ? `
+              <div class="space-y-1.5">
+                <label for="dev-name" class="block text-sm font-medium text-foreground">Developer Name</label>
+                <input id="dev-name" name="devName" type="text" readonly value="${escapeHtml(DEV_FIXED_NAME)}" class="h-11 w-full rounded-lg border border-input bg-secondary/60 px-3 text-sm font-medium text-foreground outline-none" />
+              </div>
+              <div class="space-y-1.5">
+                <label for="email" class="block text-sm font-medium text-foreground">Developer Email</label>
+                <input id="email" name="email" type="email" readonly autocomplete="username" value="${escapeHtml(DEV_FIXED_EMAIL)}" class="h-11 w-full rounded-lg border border-input bg-secondary/60 px-3 font-mono text-sm text-foreground outline-none" />
+                <p id="err-email" class="hidden items-center gap-1.5 text-xs font-medium text-destructive"></p>
+                <p id="hint-email" class="text-xs text-muted-foreground">Fixed Developer Admin identity. Enter your developer password below.</p>
+              </div>
+            `
+                      : `
               <div class="space-y-1.5">
                 <label for="email" class="block text-sm font-medium text-foreground">${isFaculty ? "Official Faculty Email" : "College Email"} <span aria-hidden="true" class="text-copper">*</span></label>
                 <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required value="${escapeHtml(draft.email)}" placeholder="${isFaculty ? `faculty@${escapeHtml((facultyCfg.allowedDomains || ["college.edu"])[0])}` : "student@college.edu"}" class="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
@@ -554,9 +617,11 @@
                       ? isLinkConfirmEmail
                         ? `<span>Complete Verification &amp; Sign In</span>${ICONS.arrowRight("size-4")}`
                         : `<span>${isFaculty ? "Send Faculty Verification Link" : "Send Verification Email Link"}</span>${ICONS.arrowRight("size-4")}`
-                      : isSignUp
-                        ? `<span>${isFaculty ? "Create Faculty Account &amp; Verify Email" : "Create Account &amp; Open Workbench"}</span>`
-                        : `<span>${isFaculty ? "Sign In with Official Faculty Email" : "Sign In to Lab Workbench"}</span>${ICONS.arrowRight("size-4")}`
+                      : isDeveloper
+                        ? `<span>Sign In as Developer Admin</span>${ICONS.arrowRight("size-4")}`
+                        : isSignUp
+                          ? `<span>${isFaculty ? "Create Faculty Account &amp; Verify Email" : "Create Account &amp; Open Workbench"}</span>`
+                          : `<span>${isFaculty ? "Sign In with Official Faculty Email" : "Sign In to Lab Workbench"}</span>${ICONS.arrowRight("size-4")}`
                 }
               </button>
               ${
@@ -574,6 +639,8 @@
                 : ""
             }
           </form>
+          `
+          }
 
           <div class="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-5 text-xs text-muted-foreground">
             <span>
@@ -650,6 +717,7 @@
 
     const roleStudentBtn = document.getElementById("role-student-btn");
     const roleFacultyBtn = document.getElementById("role-faculty-btn");
+    const roleDeveloperBtn = document.getElementById("role-developer-btn");
     const methodLinkBtn = document.getElementById("method-link-btn");
     const methodPwBtn = document.getElementById("method-pw-btn");
 
@@ -677,7 +745,9 @@
         const nextUrl =
           nextRole === "faculty"
             ? `${window.location.pathname}?role=faculty`
-            : window.location.pathname;
+            : nextRole === "developer"
+              ? `${window.location.pathname}?role=developer`
+              : window.location.pathname;
         window.history.replaceState(null, "", nextUrl);
       } catch {
         // Ignore
@@ -696,6 +766,7 @@
 
     if (roleStudentBtn) roleStudentBtn.addEventListener("click", () => switchRole("student"));
     if (roleFacultyBtn) roleFacultyBtn.addEventListener("click", () => switchRole("faculty"));
+    if (roleDeveloperBtn) roleDeveloperBtn.addEventListener("click", () => switchRole("developer"));
     if (methodLinkBtn) methodLinkBtn.addEventListener("click", () => switchMethod("email_link"));
     if (methodPwBtn) methodPwBtn.addEventListener("click", () => switchMethod("password"));
 
@@ -744,7 +815,8 @@
         const res = await auth.signInWithGoogle({ expectedRole: selectedRole });
         isSubmitting = false;
         if (res.ok) {
-          window.location.href = "profile.html";
+          window.location.href =
+          selectedRole === "developer" ? "admin.html" : "profile.html";
         } else {
           formError = res.error;
           render();
@@ -1032,7 +1104,8 @@
             return;
           }
 
-          window.location.href = "profile.html";
+          window.location.href =
+          selectedRole === "developer" ? "admin.html" : "profile.html";
           return;
         }
 
@@ -1174,7 +1247,8 @@
           render();
           return;
         }
-        window.location.href = "profile.html";
+        window.location.href =
+          selectedRole === "developer" ? "admin.html" : "profile.html";
       });
     }
   }

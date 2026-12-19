@@ -1322,7 +1322,19 @@
   async function signIn(email, password, options) {
     const normalized = String(email || "").trim().toLowerCase();
     const opts = options || {};
-    const expectedRole = opts.expectedRole === "faculty" ? "faculty" : "student";
+    const expectedRole =
+      opts.expectedRole === "faculty"
+        ? "faculty"
+        : opts.expectedRole === "developer"
+          ? "developer"
+          : "student";
+
+    if (expectedRole === "developer" && !DEVELOPER_ADMIN_EMAILS.includes(normalized)) {
+      return {
+        ok: false,
+        error: "Developer sign-in is restricted to the authorized Developer Admin account.",
+      };
+    }
 
     if (expectedRole === "faculty") {
       const domainCheck = validateOfficialFacultyEmail(normalized);
