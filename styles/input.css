@@ -747,6 +747,52 @@ dialog.lab-dialog[open]:where(:not([data-closing]))::backdrop {
   will-change: transform;
 }
 
+.dev-flip-scene {
+  perspective: 1400px;
+}
+
+.dev-flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.dev-flip-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.dev-flip-front {
+  transform: rotateY(0deg);
+}
+
+.dev-flip-back {
+  transform: rotateY(180deg);
+}
+
+.dev-flip-card:not([data-flipped="1"]) .dev-flip-back {
+  position: absolute;
+  inset: 0;
+}
+
+.dev-flip-card[data-flipped="1"] .dev-flip-front {
+  position: absolute;
+  inset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dev-flip-card[data-flipped="1"] .dev-flip-front {
+    display: none;
+  }
+  .dev-flip-card:not([data-flipped="1"]) .dev-flip-back {
+    display: none;
+  }
+  .dev-flip-back {
+    transform: none;
+  }
+}
+
 .mobile-drawer {
   visibility: hidden;
   pointer-events: none;
