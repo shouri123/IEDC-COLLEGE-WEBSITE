@@ -762,10 +762,44 @@
         typeof window.IEDCAuth.canManageInventory === "function" &&
         window.IEDCAuth.canManageInventory()
     );
-    const liveComponents = labComponents.map((c) => {
+    const mergedMap = new Map();
+    labComponents.forEach((c) => {
       const ov = invOverrides[c.id];
-      return ov ? Object.assign({}, c, ov) : c;
+      mergedMap.set(c.id, ov ? Object.assign({}, c, ov) : c);
     });
+    Object.keys(invOverrides).forEach((id) => {
+      if (!mergedMap.has(id) && invOverrides[id]) {
+        mergedMap.set(id, invOverrides[id]);
+      }
+    });
+    const liveComponents = Array.from(mergedMap.values());
+
+    const addFormHtml = canEditInv
+      ? `
+        <form id="inv-add-form" class="mb-4 rounded-xl border border-lab/30 bg-lab-soft/35 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-[0.6875rem] font-semibold uppercase tracking-wider text-lab">Faculty &amp; Developer Admin — Add Inventory Item</span>
+            <span id="inv-save-status" class="font-mono text-[0.6875rem] text-lab"></span>
+          </div>
+          <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <input name="name" required placeholder="Component name *" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none" />
+            <input name="partNumber" placeholder="Part number" class="h-9 rounded-md border border-input bg-card px-2.5 font-mono text-xs outline-none" />
+            <input name="category" placeholder="Category (e.g. Sensors)" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none" />
+            <input name="binLocation" placeholder="Bin / Locker location" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none" />
+          </div>
+          <div class="grid gap-2.5 sm:grid-cols-12">
+            <input name="specs" placeholder="Specification" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none sm:col-span-5" />
+            <select name="assetType" class="h-9 rounded-md border border-input bg-card px-2 text-xs outline-none sm:col-span-2">
+              <option value="Reusable Asset">Reusable Asset</option>
+              <option value="Consumable">Consumable</option>
+            </select>
+            <input name="quantity" type="number" min="0" required placeholder="Qty *" value="0" class="h-9 rounded-md border border-input bg-card px-2.5 font-mono text-xs outline-none sm:col-span-2" />
+            <input name="unit" placeholder="Unit (pcs)" value="units" class="h-9 rounded-md border border-input bg-card px-2.5 text-xs outline-none sm:col-span-1" />
+            <button type="submit" class="inline-flex h-9 cursor-pointer items-center justify-center rounded-md bg-lab px-3 text-xs font-medium text-white hover:bg-lab/90 sm:col-span-2">Add Item</button>
+          </div>
+        </form>
+      `
+      : "";
 
     const q = invFilter.query.trim().toLowerCase();
     const visible = liveComponents.filter((c) => {
@@ -779,8 +813,41 @@
       return true;
     });
 
+    if (liveComponents.length === 0) {
+      invMountEl.innerHTML = `
+        ${addFormHtml}
+        <div class="rounded-xl border border-dashed border-border bg-background p-8 text-center text-xs text-muted-foreground">
+          ${canEditInv ? "No lab inventory items yet. Use the form above to add verified components." : "No lab inventory items listed yet. Faculty and Developer Admins can populate stock here."}
+        </div>
+      `;
+      const addFormEmpty = document.getElementById("inv-add-form");
+      if (addFormEmpty && window.IEDCAuth) {
+        addFormEmpty.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(addFormEmpty);
+          const name = String(fd.get("name") || "").trim();
+          if (!name) return;
+          const id = "cmp-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + "-" + Date.now().toString(36);
+          const res = await window.IEDCAuth.updateInventoryItem({
+            id,
+            name,
+            partNumber: String(fd.get("partNumber") || "").trim(),
+            category: String(fd.get("category") || "").trim() || "General",
+            assetType: String(fd.get("assetType") || "Reusable Asset"),
+            quantity: Number(fd.get("quantity")) || 0,
+            unit: String(fd.get("unit") || "").trim() || "units",
+            binLocation: String(fd.get("binLocation") || "").trim(),
+            specs: String(fd.get("specs") || "").trim(),
+          });
+          if (res.ok) renderInventorySection();
+        });
+      }
+      return;
+    }
+
     if (visible.length === 0) {
       invMountEl.innerHTML = `
+        ${addFormHtml}
         <div class="rounded-xl border border-dashed border-border bg-background p-8 text-center text-xs text-muted-foreground">
           No stock parts matched “${escapeHtml(invFilter.query)}”. Clear search to inspect all lab components.
         </div>
@@ -789,14 +856,7 @@
     }
 
     invMountEl.innerHTML = `
-      ${
-        canEditInv
-          ? `<div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-lab/30 bg-lab-soft/45 px-3.5 py-2 text-xs">
-              <span class="font-medium text-foreground">Faculty &amp; Developer Admin Mode — You can update live inventory stock counts below.</span>
-              <span id="inv-save-status" class="font-mono text-[0.6875rem] text-lab"></span>
-            </div>`
-          : ""
-      }
+      ${addFormHtml}
       <div class="overflow-hidden rounded-xl border border-border bg-background">
         <div class="hidden grid-cols-12 gap-3 border-b border-border bg-card px-4 py-2.5 font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground md:grid">
           <div class="col-span-4">Component &amp; Part No.</div>
@@ -854,6 +914,29 @@
         </div>
       </div>
     `;
+
+    const addForm = document.getElementById("inv-add-form");
+    if (addForm && window.IEDCAuth) {
+      addForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(addForm);
+        const name = String(fd.get("name") || "").trim();
+        if (!name) return;
+        const id = "cmp-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + "-" + Date.now().toString(36);
+        const res = await window.IEDCAuth.updateInventoryItem({
+          id,
+          name,
+          partNumber: String(fd.get("partNumber") || "").trim(),
+          category: String(fd.get("category") || "").trim() || "General",
+          assetType: String(fd.get("assetType") || "Reusable Asset"),
+          quantity: Number(fd.get("quantity")) || 0,
+          unit: String(fd.get("unit") || "").trim() || "units",
+          binLocation: String(fd.get("binLocation") || "").trim(),
+          specs: String(fd.get("specs") || "").trim(),
+        });
+        if (res.ok) renderInventorySection();
+      });
+    }
 
     invMountEl.querySelectorAll("[data-inv-save]").forEach((btn) => {
       btn.addEventListener("click", async () => {
