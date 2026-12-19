@@ -2420,22 +2420,31 @@
     const productSku =
       (input.sku && String(input.sku).trim().toUpperCase()) ||
       `IEDC-PRD-${String(104 + currentCount).padStart(3, "0")}`;
-    const priceInr = Math.round(Math.max(100, Number(input.priceInr) || 2500));
+    const hasExplicitPrice =
+      input.priceInr !== undefined &&
+      input.priceInr !== null &&
+      String(input.priceInr).trim() !== "";
+    const priceInr = hasExplicitPrice
+      ? Math.round(Math.max(0, Number(input.priceInr) || 0))
+      : 0;
     const hasExplicitStock =
       input.stockCount !== undefined &&
       input.stockCount !== null &&
       String(input.stockCount).trim() !== "";
     const stockCount = hasExplicitStock
-      ? clampInt(input.stockCount, 0, 100000, 5)
-      : 5;
+      ? clampInt(input.stockCount, 0, 100000, 0)
+      : 0;
+    const customizationText = String(input.customization || "").trim().slice(0, 60);
+    const orderOption = String(input.orderOption || "").trim().slice(0, 80);
     const availability =
+      customizationText ||
       String(input.availability || "").trim().slice(0, 60) ||
       (stockCount > 0 ? "In Stock" : "Made to Order");
 
     const project = {
       slug: uniqueSlug,
       trackingId,
-      trackingStatus: "Published",
+      trackingStatus: "Pending Review",
       projectType: isCommercial ? "commercial" : "normal",
       title: titleStr || "Untitled Prototype",
       tagline: String(input.tagline || "").trim().slice(0, 240) || "Student hardware prototype built at IEDC lab.",
@@ -2503,32 +2512,38 @@
     };
 
     if (isCommercial) {
+      const specsSummary = String(input.specifications || input.primaryPlatform || "").trim();
+      const highlightsList = [
+        String(input.tagline || "").trim(),
+        specsSummary ? `Specs: ${specsSummary}` : "",
+        customizationText ? `Customization: ${customizationText}` : "",
+        orderOption ? `Ordering: ${orderOption}` : "",
+        priceInr > 0 ? `Pricing: ₹${priceInr}` : "Pricing: Request Quote",
+      ]
+        .filter(Boolean)
+        .slice(0, 5);
       project.product = {
         sku: productSku,
         productTitle: String(input.title || "").trim(),
         priceInr,
-        unitLabel: String(input.unitLabel || "").trim() || "per unit",
+        unitLabel: String(input.unitLabel || "").trim() || (priceInr > 0 ? "per unit" : "request quote"),
         stockCount,
         availability,
-        validationStatus: "Commercial Validated",
-        listingStage: "Live for Buyers",
+        validationStatus: "Pending Review",
+        listingStage: orderOption || "Direct Order",
         leadTime:
           String(input.leadTime || "").trim() ||
           (availability === "In Stock" ? "Ships in 2–3 days" : "Built to order · 5–7 days"),
         warranty:
           String(input.warranty || "").trim() || "6-month IEDC lab support",
         minOrderQty: 1,
-        highlights: [
-          String(input.tagline || "").trim(),
-          `Built on ${String(input.primaryPlatform || "").trim()}`,
-          `Validated under Commercial Projects (${productSku})`,
-        ],
+        highlights: highlightsList.length > 0 ? highlightsList : [`Commercial offering (${productSku})`],
       };
     } else {
       project.academicReview = {
-        stage: "Academic Evaluation & Review",
-        outcome: "Portfolio & Showcase Archive",
-        track: String(input.academicTrack || "").trim() || "Academic & Research",
+        stage: "Pending Review",
+        outcome: "Regular Project Archive",
+        track: String(input.academicTrack || input.domain || "").trim() || "Academic & Research",
       };
     }
 
@@ -3124,6 +3139,12 @@
     if (submitted) {
       const nextProj = Object.assign({}, submitted);
       if (p.status) nextProj.status = p.status;
+      if (
+        p.trackingStatus &&
+        ["Pending Review", "Approved", "Rejected", "Published"].includes(p.trackingStatus)
+      ) {
+        nextProj.trackingStatus = p.trackingStatus;
+      }
       if (p.projectType === "commercial" || p.projectType === "normal") {
         nextProj.projectType = p.projectType;
       }
@@ -3134,12 +3155,12 @@
         const baseProd = submitted.product || {
           sku: `IEDC-PRD-${String(200 + getSubmittedBuilds().length).padStart(3, "0")}`,
           productTitle: nextProj.title,
-          priceInr: 4500,
+          priceInr: 0,
           unitLabel: "per unit",
-          stockCount: 5,
-          availability: "In Stock",
-          validationStatus: "Commercial Validated",
-          listingStage: "Live for Buyers",
+          stockCount: 0,
+          availability: "Made to Order",
+          validationStatus: nextProj.trackingStatus || "Pending Review",
+          listingStage: "Direct Order",
           leadTime: "Ships in 2–3 days",
           warranty: "6-month IEDC lab support",
           minOrderQty: 1,
@@ -3149,22 +3170,32 @@
           sku: (p.sku && String(p.sku).trim().toUpperCase()) || baseProd.sku,
           priceInr:
             p.priceInr !== undefined
-              ? Math.round(Math.max(100, Number(p.priceInr) || baseProd.priceInr))
+              ? Math.round(Math.max(0, Number(p.priceInr) || 0))
               : baseProd.priceInr,
           stockCount:
             p.stockCount !== undefined
               ? clampInt(p.stockCount, 0, 100000, baseProd.stockCount)
               : baseProd.stockCount,
           availability: p.availability || baseProd.availability,
+          validationStatus:
+            p.trackingStatus || baseProd.validationStatus || "Pending Review",
+          listingStage:
+            p.trackingStatus === "Approved"
+              ? baseProd.listingStage || "Live for Buyers"
+              : baseProd.listingStage || "Pending Review",
         });
         delete nextProj.academicReview;
       } else {
         delete nextProj.product;
-        nextProj.academicReview = submitted.academicReview || {
-          stage: "Academic Evaluation & Review",
-          outcome: "Portfolio & Showcase Archive",
-          track: "Academic & Research",
-        };
+        nextProj.academicReview = Object.assign(
+          {
+            stage: "Pending Review",
+            outcome: "Regular Project Archive",
+            track: nextProj.domain || "Academic & Research",
+          },
+          submitted.academicReview || {},
+          p.trackingStatus ? { stage: p.trackingStatus } : {}
+        );
       }
       nextProj.updatedAt = new Date().toISOString();
 

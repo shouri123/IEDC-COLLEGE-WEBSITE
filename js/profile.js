@@ -475,18 +475,24 @@
                     .slice(0, 4)
                     .map((b) => {
                       const isComm = b.projectType === "commercial";
-                      const badgeCls = isComm
+                      const approvalStatus = b.trackingStatus || "Pending Review";
+                      const approvalCls =
+                        approvalStatus === "Approved" || approvalStatus === "Published"
+                          ? "border border-lab/30 bg-lab-soft text-lab"
+                          : approvalStatus === "Rejected"
+                            ? "border border-destructive/35 bg-destructive/5 text-destructive"
+                            : "border border-copper/30 bg-copper-soft text-copper";
+                      const typeBadgeCls = isComm
                         ? "border border-copper/30 bg-copper-soft text-copper"
-                        : "border border-lab/30 bg-lab-soft text-lab";
-                      const badgeLbl = isComm
-                        ? `Commercial · ${formatPriceInr((b.product && b.product.priceInr) || 0)}`
-                        : b.status || "Published";
+                        : "border border-border bg-card text-foreground";
+                      const typeBadgeLbl = isComm ? "Commercialized Project" : "Regular Project";
                       return `
                         <div class="flex flex-col gap-3 py-3.5 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between">
                           <div class="flex min-w-0 flex-col gap-1">
-                            <div class="flex flex-wrap items-center gap-2.5">
+                            <div class="flex flex-wrap items-center gap-2">
                               <a href="project.html?slug=${encodeURIComponent(b.slug)}" class="font-heading text-sm font-semibold text-foreground transition-colors hover:text-lab">${escapeHtml(b.title)}</a>
-                              <span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium ${badgeCls}">${escapeHtml(badgeLbl)}</span>
+                              <span class="inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[0.625rem] font-medium ${typeBadgeCls}">${escapeHtml(typeBadgeLbl)}</span>
+                              <span class="inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[0.625rem] font-medium ${approvalCls}">${escapeHtml(approvalStatus)}</span>
                             </div>
                             <p class="truncate text-xs text-muted-foreground">${escapeHtml(b.domain)} · ${escapeHtml(b.primaryPlatform)} · ${escapeHtml(b.tagline)}</p>
                           </div>
@@ -850,9 +856,31 @@
     } else if (activeTab === "submissions") {
       panelHtml = `
         <div class="grid gap-6 lg:grid-cols-12 lg:items-start">
-          <section class="studio-surface-card rounded-xl border border-border bg-card p-6 lg:col-span-7">
-            <h2 class="mb-4 font-heading text-lg font-bold text-foreground">Publish a New Prototype Dossier</h2>
-            <div id="profile-submit-mount"></div>
+          <section class="studio-surface-card rounded-xl border border-border bg-card p-6 lg:col-span-7 flex flex-col gap-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="font-heading text-lg font-bold text-foreground">Submit a Project</h2>
+                <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Use our unified project registration form to choose between a <strong>Regular Project</strong> or a <strong>Commercialized Project</strong>. Your submission and approval status appear on the right.
+                </p>
+              </div>
+              <a href="lab.html#submit" class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors hover:bg-lab">
+                ${ICONS.plusCircle("size-4")}
+                <span>Submit a Project</span>
+              </a>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div class="rounded-lg border border-border bg-background p-4 space-y-1">
+                <p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-lab">Option 1</p>
+                <p class="font-heading text-sm font-semibold text-foreground">Regular Project</p>
+                <p class="text-xs text-muted-foreground">Academic, research, prototype, software, AI/ML, IoT, and robotics innovations.</p>
+              </div>
+              <div class="rounded-lg border border-border bg-background p-4 space-y-1">
+                <p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-copper">Option 2</p>
+                <p class="font-heading text-sm font-semibold text-foreground">Commercialized Project</p>
+                <p class="text-xs text-muted-foreground">Marketable physical products, manufactured items, software products, and digital solutions.</p>
+              </div>
+            </div>
           </section>
 
           <div class="space-y-6 lg:col-span-5">
@@ -865,10 +893,18 @@
                     ${mySubmittedBuilds
                       .map((b) => {
                         const isComm = b.projectType === "commercial";
+                        const approvalStatus = b.trackingStatus || "Pending Review";
+                        const approvalCls =
+                          approvalStatus === "Approved" || approvalStatus === "Published"
+                            ? "border border-lab/30 bg-lab-soft text-lab"
+                            : approvalStatus === "Rejected"
+                              ? "border border-destructive/35 bg-destructive/5 text-destructive"
+                              : "border border-copper/30 bg-copper-soft text-copper";
                         const imgCount = Array.isArray(b.gallery) ? b.gallery.length : b.coverImage ? 1 : 0;
                         const prodBadge = isComm
-                          ? `<span class="mt-1 inline-flex items-center gap-1 rounded-full border border-copper/30 bg-copper-soft px-2 py-0.5 font-mono text-[0.625rem] font-medium text-copper">Commercial · ${escapeHtml(formatPriceInr((b.product && b.product.priceInr) || 0))}</span>`
-                          : `<span class="mt-1 inline-flex items-center rounded-full border border-lab/30 bg-lab-soft px-2 py-0.5 font-mono text-[0.625rem] font-medium text-lab">${escapeHtml(b.status || "Published")}</span>`;
+                          ? `<span class="mt-1 inline-flex items-center gap-1 rounded-full border border-copper/30 bg-copper-soft px-2 py-0.5 font-mono text-[0.625rem] font-medium text-copper">Commercialized${b.product && b.product.priceInr > 0 ? ` · ${escapeHtml(formatPriceInr(b.product.priceInr))}` : " · Price on Request"}</span>`
+                          : `<span class="mt-1 inline-flex items-center rounded-full border border-border bg-card px-2 py-0.5 font-mono text-[0.625rem] font-medium text-foreground">Regular Project</span>`;
+                        const statusBadge = `<span class="mt-1 inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[0.625rem] font-medium ${approvalCls}">${escapeHtml(approvalStatus)}</span>`;
                         return `
                       <li class="rounded-lg border border-border bg-background p-3.5">
                         <div class="flex items-start justify-between gap-2.5">
@@ -880,7 +916,7 @@
                           <div class="min-w-0 flex-1">
                             <a href="project.html?slug=${encodeURIComponent(b.slug)}" class="block truncate font-heading text-sm font-semibold text-foreground hover:text-lab">${escapeHtml(b.title)}</a>
                             <p class="font-mono text-[0.6875rem] text-muted-foreground">${escapeHtml(b.domain)} · ${escapeHtml(b.primaryPlatform)}${imgCount ? ` · ${imgCount} photo${imgCount === 1 ? "" : "s"}` : ""}</p>
-                            <div class="flex flex-wrap items-center gap-1.5">${prodBadge}</div>
+                            <div class="flex flex-wrap items-center gap-1.5">${prodBadge}${statusBadge}</div>
                           </div>
                           <button type="button" data-delete-build="${escapeHtml(b.slug)}" aria-label="Delete ${escapeHtml(b.title)}" class="inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-destructive">${ICONS.trash2("size-3.5")}</button>
                         </div>

@@ -1156,42 +1156,81 @@
     });
   }
 
-  const WIZARD_STEPS = [
-    { step: "01", title: "Project Overview", desc: "Title, domain, stage, tagline & problem statement" },
-    { step: "02", title: "Team Information", desc: "Lead builder, department, semester & faculty mentor" },
-    { step: "03", title: "Technical Stack", desc: "Platform MCU, sensors, firmware stack & key metrics" },
-    { step: "04", title: "Documentation", desc: "GitHub repository, schematic/PCB & CAD file links" },
-    { step: "05", title: "Build Evidence", desc: "Bench architecture notes, validation lessons & photo" },
-    { step: "06", title: "Review & Publish", desc: "Verify dossier details & generate archive ID" },
+  const REGULAR_CATEGORIES = [
+    "Academic Project",
+    "Research",
+    "Software Application",
+    "AI / ML",
+    "IoT",
+    "Robotics",
+    "Embedded",
+    "VLSI & FPGA",
+    "Power & Energy",
+    "Assistive Tech",
+  ];
+  const COMMERCIAL_CATEGORIES = [
+    "Physical Product",
+    "Manufactured Item",
+    "Software Product",
+    "Digital Solution",
+    "Robotics",
+    "IoT",
+    "Embedded",
+    "Power & Energy",
+    "Assistive Tech",
   ];
 
+  function getActiveWizardSteps() {
+    if (wizardDraft.projectType === "commercial") {
+      return [
+        { step: "01", title: "Project Type", desc: "Choose Regular or Commercialized project" },
+        { step: "02", title: "Product / Service", desc: "Name, description, category & stage" },
+        { step: "03", title: "Builder Info", desc: "Developer lead, department & team tags" },
+        { step: "04", title: "Specs, Pricing & Media", desc: "Pricing, customization, ordering & media" },
+        { step: "05", title: "Review & Submit", desc: "Verify details & submit for approval" },
+      ];
+    }
+    return [
+      { step: "01", title: "Project Type", desc: "Choose Regular or Commercialized project" },
+      { step: "02", title: "Project Details", desc: "Title, description, category & stage" },
+      { step: "03", title: "Team & Leader", desc: "Project leader, mentor & tagged team" },
+      { step: "04", title: "Tech & Media", desc: "Technologies, demo links & images" },
+      { step: "05", title: "Review & Submit", desc: "Verify details & submit for approval" },
+    ];
+  }
+
   const user = window.IEDCAuth ? window.IEDCAuth.getUser() : null;
-  const requestedSubmitType =
-    new URLSearchParams(window.location.search).get("type") === "commercial"
+  const urlTypeParam = new URLSearchParams(window.location.search).get("type");
+  const initialProjectType =
+    urlTypeParam === "commercial"
       ? "commercial"
-      : "normal";
+      : urlTypeParam === "normal" || urlTypeParam === "regular"
+        ? "normal"
+        : "";
   const wizardDraft = {
-    projectType: requestedSubmitType,
+    projectType: initialProjectType,
     title: "",
-    domain: HARDWARE_DOMAINS[0] || "Robotics",
-    status: requestedSubmitType === "commercial" ? "Deployed" : "Prototype",
+    domain: initialProjectType === "commercial" ? COMMERCIAL_CATEGORIES[0] : REGULAR_CATEGORIES[0],
+    status: initialProjectType === "commercial" ? "Deployed" : "Prototype",
     year: 2026,
     tagline: "",
     problemStatement: "",
     teamLeader: (user && user.name) || "",
-    department: (user && user.department) || "ECE",
+    department: (user && user.department) || "Electronics & Communication Engineering (ECE)",
     semester: "S6 · IEDC",
     mentor: "",
     primaryPlatform: "",
     sensors: "",
     softwareStack: "",
-    keySpecLabel: "Control Loop",
+    keySpecLabel: "Key Specification",
     keySpecValue: "",
-    priceInr: "4500",
-    stockCount: "5",
-    availability: "In Stock",
+    priceInr: "",
+    stockCount: "",
+    customization: "Customization Available",
+    orderOption: "Direct Order",
+    availability: "Made to Order",
     sku: "",
-    leadTime: "Ships in 2–3 days",
+    leadTime: "5–7 business days",
     warranty: "6-month IEDC lab warranty",
     githubUrl: "",
     schematicUrl: "",
@@ -1206,7 +1245,7 @@
     agreedOriginal: false,
   };
 
-  let currentStep = 0;
+  let currentStep = initialProjectType ? 1 : 0;
   let publishedResult = null;
   let activeToolkitTab = "live";
   let wizardMounted = false;
@@ -1235,7 +1274,8 @@
   function renderSubmissionStepsRail() {
     const stepsRoot = document.getElementById("submission-steps");
     if (!stepsRoot) return;
-    stepsRoot.innerHTML = WIZARD_STEPS.map((st, idx) => {
+    const steps = getActiveWizardSteps();
+    stepsRoot.innerHTML = steps.map((st, idx) => {
       const isActive = idx === currentStep;
       const isDone = idx < currentStep || Boolean(publishedResult);
       return `
@@ -1285,18 +1325,22 @@
                 ${ICONS.checkCircle("size-4")}
                 <span>TRACKING ID · ${escapeHtml(publishedResult.trackingId || "IEDC-2026-PRJ")}</span>
               </div>
-              ${statusPillHtml(publishedResult.trackingStatus || "Published")}
+              ${statusPillHtml(publishedResult.trackingStatus || "Pending Review")}
             </div>
-            <h3 class="font-heading text-lg font-bold text-foreground">Published “${escapeHtml(publishedResult.title)}”</h3>
+            <h3 class="font-heading text-lg font-bold text-foreground">Submitted “${escapeHtml(publishedResult.title)}”</h3>
             <p class="text-xs leading-relaxed text-muted-foreground">
               ${
                 publishedResult.projectType === "commercial" && publishedResult.product
-                  ? `Commercial Product (${escapeHtml(publishedResult.product.sku)}) is now live for buyers at ₹${escapeHtml(publishedResult.product.priceInr)} (${escapeHtml(publishedResult.product.stockCount)} in stock).`
-                  : `Your academic dossier is live inside ${escapeHtml(publishedResult.domain)} (${escapeHtml(publishedResult.year)}) and searchable via Quick Find.`
+                  ? `Commercialized Project (${escapeHtml(publishedResult.product.sku)}) is linked to your profile with status <strong>Pending Review</strong>. Administrators will review it independently.`
+                  : `Regular Project is linked to your profile inside ${escapeHtml(publishedResult.domain)} (${escapeHtml(publishedResult.year)}) with status <strong>Pending Review</strong>.`
               }
             </p>
             <div class="flex flex-wrap gap-2 pt-2">
-              <a href="project.html?slug=${encodeURIComponent(publishedResult.slug)}" class="inline-flex h-9 items-center gap-1.5 rounded-md bg-lab px-3.5 text-xs font-medium text-white hover:bg-lab/90">
+              <a href="profile.html?tab=submissions" class="inline-flex h-9 items-center gap-1.5 rounded-md bg-lab px-3.5 text-xs font-medium text-white hover:bg-lab/90">
+                <span>View Submission Status</span>
+                ${ICONS.arrowRight("size-3.5")}
+              </a>
+              <a href="project.html?slug=${encodeURIComponent(publishedResult.slug)}" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3.5 text-xs font-medium hover:bg-muted">
                 <span>Inspect Dossier</span>
                 ${ICONS.arrowUpRight("size-3.5")}
               </a>
@@ -1317,58 +1361,111 @@
     const textCls =
       "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
+    const steps = getActiveWizardSteps();
     let fieldsHtml = "";
     const isCommercial = wizardDraft.projectType === "commercial";
+    const isSelectedType = wizardDraft.projectType === "normal" || wizardDraft.projectType === "commercial";
+    const categoryOptions = isCommercial ? COMMERCIAL_CATEGORIES : REGULAR_CATEGORIES;
+    if (isSelectedType && !categoryOptions.includes(wizardDraft.domain)) {
+      wizardDraft.domain = categoryOptions[0];
+    }
+
     if (currentStep === 0) {
       fieldsHtml = `
-        <div class="rounded-lg border border-border bg-background p-3.5 space-y-2">
-          <label for="wiz-project-type" class="block font-mono text-xs font-medium uppercase tracking-wider text-foreground">Classification of Project Type <span class="text-copper">*</span></label>
-          <select id="wiz-project-type" name="projectType" class="${inputCls} font-medium">
-            <option value="normal" ${!isCommercial ? "selected" : ""}>Option 1: Normal Project (Academic Evaluation &amp; Portfolio Archive)</option>
-            <option value="commercial" ${isCommercial ? "selected" : ""}>Option 2: Commercial Project Product (Pricing, Inventory &amp; Marketplace)</option>
-          </select>
-          <p class="text-[0.6875rem] text-muted-foreground">
-            ${isCommercial ? "Routes to Commercial Project Management → Products Section → Live Catalog Listing for buyers." : "Routes to Academic Evaluation & Review → Non-Commercial Portfolio Archive."}
-          </p>
+        <div class="space-y-2">
+          <p class="font-mono text-xs font-medium uppercase tracking-wider text-foreground">Mandatory Project Type Selection <span class="text-copper">*</span></p>
+          <p class="text-xs text-muted-foreground">Select one option below to dynamically load the matching submission form.</p>
+        </div>
+        <div class="grid gap-3.5 sm:grid-cols-2">
+          <button
+            type="button"
+            data-pick-project-type="normal"
+            aria-pressed="${wizardDraft.projectType === "normal" ? "true" : "false"}"
+            class="flex h-full cursor-pointer flex-col items-start gap-2.5 rounded-xl border p-4 text-left transition-colors ${
+              wizardDraft.projectType === "normal"
+                ? "border-lab bg-lab-soft/45 ring-1 ring-lab/30"
+                : "border-border bg-background hover:border-lab/45 hover:bg-card"
+            }"
+          >
+            <div class="flex w-full items-center justify-between gap-2">
+              <span class="rounded bg-lab-soft px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-lab">Option 1</span>
+              ${wizardDraft.projectType === "normal" ? ICONS.checkCircle("size-4 text-lab") : ""}
+            </div>
+            <h3 class="font-heading text-base font-bold text-foreground">Regular Project</h3>
+            <p class="text-xs leading-relaxed text-muted-foreground">
+              For academic projects, research, prototypes, software applications, AI/ML, IoT, robotics and other student innovations.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            data-pick-project-type="commercial"
+            aria-pressed="${wizardDraft.projectType === "commercial" ? "true" : "false"}"
+            class="flex h-full cursor-pointer flex-col items-start gap-2.5 rounded-xl border p-4 text-left transition-colors ${
+              wizardDraft.projectType === "commercial"
+                ? "border-copper bg-copper-soft/55 ring-1 ring-copper/30"
+                : "border-border bg-background hover:border-copper/45 hover:bg-card"
+            }"
+          >
+            <div class="flex w-full items-center justify-between gap-2">
+              <span class="rounded bg-copper-soft px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-copper">Option 2</span>
+              ${wizardDraft.projectType === "commercial" ? ICONS.checkCircle("size-4 text-copper") : ""}
+            </div>
+            <h3 class="font-heading text-base font-bold text-foreground">Commercialized Project</h3>
+            <p class="text-xs leading-relaxed text-muted-foreground">
+              For projects developed into marketable products or services — physical products, manufactured items, software products, and digital solutions.
+            </p>
+          </button>
+        </div>
+      `;
+    } else if (currentStep === 1) {
+      fieldsHtml = `
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border ${isCommercial ? "border-copper/35 bg-copper-soft/40" : "border-lab/35 bg-lab-soft/40"} px-3.5 py-2.5 text-xs">
+          <span class="font-mono font-semibold ${isCommercial ? "text-copper" : "text-lab"}">
+            ${isCommercial ? "Commercialized Project" : "Regular Project"}
+          </span>
+          <button type="button" id="wiz-change-type-btn" class="cursor-pointer font-mono text-[11px] font-medium underline underline-offset-4 text-foreground hover:text-lab">
+            Change Project Type
+          </button>
         </div>
         <div class="space-y-1.5">
-          <label for="wiz-title" class="block text-xs font-medium">Project Title <span class="text-copper">*</span></label>
-          <input id="wiz-title" name="title" required value="${escapeHtml(wizardDraft.title)}" placeholder="e.g. Vayu-2 Telemetry Gimbal" class="${inputCls}" />
+          <label for="wiz-title" class="block text-xs font-medium">${isCommercial ? "Product or Service Name" : "Project Title"} <span class="text-copper">*</span></label>
+          <input id="wiz-title" name="title" required value="${escapeHtml(wizardDraft.title)}" placeholder="${isCommercial ? "e.g. Smart Agri-Sense Kit" : "e.g. Autonomous Campus Rover"}" class="${inputCls}" />
         </div>
         <div class="grid gap-3.5 sm:grid-cols-3">
           <div class="space-y-1.5">
-            <label for="wiz-domain" class="block text-xs font-medium">Category / Domain</label>
+            <label for="wiz-domain" class="block text-xs font-medium">${isCommercial ? "Product Category" : "Project Category"}</label>
             <select id="wiz-domain" name="domain" class="${inputCls}">
-              ${HARDWARE_DOMAINS.map((d) => `<option value="${escapeHtml(d)}" ${d === wizardDraft.domain ? "selected" : ""}>${escapeHtml(d)}</option>`).join("")}
+              ${categoryOptions.map((d) => `<option value="${escapeHtml(d)}" ${d === wizardDraft.domain ? "selected" : ""}>${escapeHtml(d)}</option>`).join("")}
             </select>
           </div>
           <div class="space-y-1.5">
-            <label for="wiz-status" class="block text-xs font-medium">Development Stage</label>
+            <label for="wiz-status" class="block text-xs font-medium">${isCommercial ? "Product Stage" : "Development Stage"}</label>
             <select id="wiz-status" name="status" class="${inputCls}">
               ${["Prototype", "Deployed", "Award Winner"].map((s) => `<option value="${s}" ${s === wizardDraft.status ? "selected" : ""}>${s}</option>`).join("")}
             </select>
           </div>
           <div class="space-y-1.5">
-            <label for="wiz-year" class="block text-xs font-medium">Cohort Year</label>
+            <label for="wiz-year" class="block text-xs font-medium">Year</label>
             <select id="wiz-year" name="year" class="${inputCls} font-mono">
               ${[2026, 2025, 2024].map((y) => `<option value="${y}" ${y === Number(wizardDraft.year) ? "selected" : ""}>${y}</option>`).join("")}
             </select>
           </div>
         </div>
         <div class="space-y-1.5">
-          <label for="wiz-tagline" class="block text-xs font-medium">One-Line Summary <span class="text-copper">*</span></label>
-          <input id="wiz-tagline" name="tagline" required value="${escapeHtml(wizardDraft.tagline)}" placeholder="Closed-loop 2-axis tracker with CAN-FD telemetry at 400 Hz" class="${inputCls}" />
+          <label for="wiz-tagline" class="block text-xs font-medium">${isCommercial ? "One-Line Value Proposition" : "Short Summary"} <span class="text-copper">*</span></label>
+          <input id="wiz-tagline" name="tagline" required value="${escapeHtml(wizardDraft.tagline)}" placeholder="${isCommercial ? "Briefly summarize what this product or service delivers" : "One-line summary of your project"}" class="${inputCls}" />
         </div>
         <div class="space-y-1.5">
-          <label for="wiz-problem" class="block text-xs font-medium">Problem Statement &amp; Solution Goal <span class="text-copper">*</span></label>
-          <textarea id="wiz-problem" name="problemStatement" rows="3" required placeholder="Describe the campus or physical engineering problem solved..." class="${textCls}">${escapeHtml(wizardDraft.problemStatement)}</textarea>
+          <label for="wiz-problem" class="block text-xs font-medium">${isCommercial ? "Product / Service Description" : "Project Description"} <span class="text-copper">*</span></label>
+          <textarea id="wiz-problem" name="problemStatement" rows="3" required placeholder="${isCommercial ? "Describe the product/service, target users, and how it works..." : "Describe the problem addressed, objectives, and solution..."}" class="${textCls}">${escapeHtml(wizardDraft.problemStatement)}</textarea>
         </div>
       `;
-    } else if (currentStep === 1) {
+    } else if (currentStep === 2) {
       fieldsHtml = `
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="space-y-1.5">
-            <label for="wiz-leader" class="block text-xs font-medium">Team Leader <span class="text-copper">*</span></label>
+            <label for="wiz-leader" class="block text-xs font-medium">${isCommercial ? "Builder / Developer Name" : "Project Leader Name"} <span class="text-copper">*</span></label>
             <input id="wiz-leader" name="teamLeader" required value="${escapeHtml(wizardDraft.teamLeader)}" placeholder="Full Name" class="${inputCls}" />
           </div>
           <div class="space-y-1.5">
@@ -1386,67 +1483,57 @@
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="space-y-1.5">
             <label for="wiz-sem" class="block text-xs font-medium">Semester / Batch</label>
-            <input id="wiz-sem" name="semester" value="${escapeHtml(wizardDraft.semester)}" placeholder="e.g. S6 ECE" class="${inputCls} font-mono" />
+            <input id="wiz-sem" name="semester" value="${escapeHtml(wizardDraft.semester)}" placeholder="e.g. S6 · 2026" class="${inputCls} font-mono" />
           </div>
-          <div class="space-y-1.5">
-            <label for="wiz-mentor" class="block text-xs font-medium">Faculty Mentor</label>
-            <input id="wiz-mentor" name="mentor" value="${escapeHtml(wizardDraft.mentor)}" placeholder="Faculty advisor name" class="${inputCls}" />
-          </div>
+          ${
+            !isCommercial
+              ? `
+            <div class="space-y-1.5">
+              <label for="wiz-mentor" class="block text-xs font-medium">Faculty Mentor</label>
+              <input id="wiz-mentor" name="mentor" value="${escapeHtml(wizardDraft.mentor)}" placeholder="Faculty advisor name" class="${inputCls}" />
+            </div>
+          `
+              : `
+            <div class="space-y-1.5">
+              <label for="wiz-warranty" class="block text-xs font-medium">Support / Warranty</label>
+              <input id="wiz-warranty" name="warranty" value="${escapeHtml(wizardDraft.warranty)}" placeholder="e.g. 6-month IEDC lab warranty" class="${inputCls}" />
+            </div>
+          `
+          }
         </div>
         <div id="wiz-team-mount"></div>
       `;
-    } else if (currentStep === 2) {
-      fieldsHtml = `
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div class="space-y-1.5">
-            <label for="wiz-platform" class="block text-xs font-medium">Microcontroller / Platform <span class="text-copper">*</span></label>
-            <input id="wiz-platform" name="primaryPlatform" required value="${escapeHtml(wizardDraft.primaryPlatform)}" placeholder="e.g. STM32G431 + 4-Layer PCB" class="${inputCls}" />
-          </div>
-          <div class="space-y-1.5">
-            <label for="wiz-sensors" class="block text-xs font-medium">Sensors &amp; Actuators</label>
-            <input id="wiz-sensors" name="sensors" value="${escapeHtml(wizardDraft.sensors)}" placeholder="e.g. RPLIDAR A2M12, INA219, TMC2209" class="${inputCls}" />
-          </div>
-        </div>
-        <div class="space-y-1.5">
-          <label for="wiz-sw" class="block text-xs font-medium">Firmware / Software Tools</label>
-          <input id="wiz-sw" name="softwareStack" value="${escapeHtml(wizardDraft.softwareStack)}" placeholder="e.g. FreeRTOS, KiCad 8, Fusion 360, ROS 2" class="${inputCls}" />
-        </div>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div class="space-y-1.5">
-            <label for="wiz-mlabel" class="block text-xs font-medium">Measured Metric Label</label>
-            <input id="wiz-mlabel" name="keySpecLabel" value="${escapeHtml(wizardDraft.keySpecLabel)}" class="${inputCls}" />
-          </div>
-          <div class="space-y-1.5">
-            <label for="wiz-mval" class="block text-xs font-medium">Measured Benchmark Value <span class="text-copper">*</span></label>
-            <input id="wiz-mval" name="keySpecValue" required value="${escapeHtml(wizardDraft.keySpecValue)}" placeholder="e.g. 96.4% efficiency at 120W" class="${inputCls} font-mono" />
-          </div>
-        </div>
-        ${
-          isCommercial
-            ? `
-          <div class="space-y-3 rounded-lg border border-copper/30 bg-copper-soft/50 p-3.5">
-            <p class="font-mono text-[0.6875rem] font-semibold uppercase tracking-wider text-copper">Commercial Product Specifications, Pricing &amp; Inventory</p>
+    } else if (currentStep === 3) {
+      if (isCommercial) {
+        fieldsHtml = `
+          <div class="space-y-3 rounded-lg border border-copper/30 bg-copper-soft/45 p-4">
+            <p class="font-mono text-[0.6875rem] font-semibold uppercase tracking-wider text-copper">Pricing, Customization &amp; Ordering Options</p>
             <div class="grid gap-3 sm:grid-cols-3">
               <div class="space-y-1">
-                <label for="wiz-price" class="block text-xs font-medium">Unit Price (INR) <span class="text-copper">*</span></label>
-                <input id="wiz-price" name="priceInr" type="number" min="100" step="50" value="${escapeHtml(wizardDraft.priceInr)}" class="${inputCls} font-mono bg-card" />
+                <label for="wiz-price" class="block text-xs font-medium">Price (INR, Optional)</label>
+                <input id="wiz-price" name="priceInr" type="number" min="0" step="50" value="${escapeHtml(wizardDraft.priceInr)}" placeholder="Blank = On Request" class="${inputCls} font-mono bg-card" />
               </div>
               <div class="space-y-1">
-                <label for="wiz-stock" class="block text-xs font-medium">Inventory Qty <span class="text-copper">*</span></label>
-                <input id="wiz-stock" name="stockCount" type="number" min="0" value="${escapeHtml(wizardDraft.stockCount)}" class="${inputCls} font-mono bg-card" />
+                <label for="wiz-custom" class="block text-xs font-medium">Customization Availability</label>
+                <select id="wiz-custom" name="customization" class="${inputCls} bg-card">
+                  ${["Customization Available", "Made to Order", "Standard Only"].map((opt) => `<option value="${opt}" ${wizardDraft.customization === opt ? "selected" : ""}>${opt}</option>`).join("")}
+                </select>
               </div>
               <div class="space-y-1">
-                <label for="wiz-avail" class="block text-xs font-medium">Availability</label>
-                <select id="wiz-avail" name="availability" class="${inputCls} bg-card">
-                  <option value="In Stock" ${wizardDraft.availability === "In Stock" ? "selected" : ""}>In Stock</option>
-                  <option value="Made to Order" ${wizardDraft.availability === "Made to Order" ? "selected" : ""}>Made to Order</option>
+                <label for="wiz-order-opt" class="block text-xs font-medium">Ordering / Request Option</label>
+                <select id="wiz-order-opt" name="orderOption" class="${inputCls} bg-card">
+                  ${["Direct Order", "Quote / Request", "Custom Order", "Pre-Order"].map((opt) => `<option value="${opt}" ${wizardDraft.orderOption === opt ? "selected" : ""}>${opt}</option>`).join("")}
                 </select>
               </div>
             </div>
-            <div class="grid gap-3 sm:grid-cols-2">
+            <div class="grid gap-3 sm:grid-cols-3">
+              <div class="space-y-1">
+                <label for="wiz-stock" class="block text-xs font-medium">Stock Qty (Optional)</label>
+                <input id="wiz-stock" name="stockCount" type="number" min="0" value="${escapeHtml(wizardDraft.stockCount)}" placeholder="0" class="${inputCls} font-mono bg-card" />
+              </div>
               <div class="space-y-1">
                 <label for="wiz-sku" class="block text-xs font-medium">Product SKU (Optional)</label>
-                <input id="wiz-sku" name="sku" value="${escapeHtml(wizardDraft.sku)}" placeholder="Auto-generated if blank" class="${inputCls} font-mono bg-card" />
+                <input id="wiz-sku" name="sku" value="${escapeHtml(wizardDraft.sku)}" placeholder="Auto-generated" class="${inputCls} font-mono bg-card" />
               </div>
               <div class="space-y-1">
                 <label for="wiz-lead" class="block text-xs font-medium">Lead Time</label>
@@ -1454,50 +1541,58 @@
               </div>
             </div>
           </div>
-        `
-            : ""
-        }
-      `;
-    } else if (currentStep === 3) {
-      fieldsHtml = `
-        <div class="space-y-1.5">
-          <label for="wiz-gh" class="block text-xs font-medium">GitHub / Git Repository URL</label>
-          <input id="wiz-gh" name="githubUrl" type="url" value="${escapeHtml(wizardDraft.githubUrl)}" placeholder="https://github.com/iedc-college/..." class="${inputCls} font-mono" />
-        </div>
-        <div class="grid gap-4 sm:grid-cols-2">
           <div class="space-y-1.5">
-            <label for="wiz-sch" class="block text-xs font-medium">KiCad / Schematic Link</label>
-            <input id="wiz-sch" name="schematicUrl" type="url" value="${escapeHtml(wizardDraft.schematicUrl)}" placeholder="https://..." class="${inputCls} font-mono" />
+            <label for="wiz-platform" class="block text-xs font-medium">Product / Service Specifications <span class="text-copper">*</span></label>
+            <input id="wiz-platform" name="primaryPlatform" required value="${escapeHtml(wizardDraft.primaryPlatform)}" placeholder="Dimensions, materials, hardware/software stack, or service scope" class="${inputCls}" />
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="space-y-1.5">
+              <label for="wiz-mlabel" class="block text-xs font-medium">Specification Label</label>
+              <input id="wiz-mlabel" name="keySpecLabel" value="${escapeHtml(wizardDraft.keySpecLabel)}" class="${inputCls}" />
+            </div>
+            <div class="space-y-1.5">
+              <label for="wiz-mval" class="block text-xs font-medium">Specification Value</label>
+              <input id="wiz-mval" name="keySpecValue" value="${escapeHtml(wizardDraft.keySpecValue)}" placeholder="e.g. IP65 / 24h battery" class="${inputCls} font-mono" />
+            </div>
           </div>
           <div class="space-y-1.5">
-            <label for="wiz-cad" class="block text-xs font-medium">CAD / STEP / STL Link</label>
-            <input id="wiz-cad" name="cadUrl" type="url" value="${escapeHtml(wizardDraft.cadUrl)}" placeholder="https://..." class="${inputCls} font-mono" />
+            <label for="wiz-video" class="block text-xs font-medium">Demo Video URL (Optional)</label>
+            <input id="wiz-video" name="demoVideoUrl" type="url" value="${escapeHtml(wizardDraft.demoVideoUrl)}" placeholder="https://..." class="${inputCls} font-mono" />
           </div>
-        </div>
-      `;
-    } else if (currentStep === 4) {
-      fieldsHtml = `
-        <div class="space-y-1.5">
-          <label for="wiz-arch" class="block text-xs font-medium">Hardware Architecture &amp; Test Results <span class="text-copper">*</span></label>
-          <textarea id="wiz-arch" name="architectureSummary" rows="3" required placeholder="Summarize PCB layers, power tree, firmware timing, and bench test measurements..." class="${textCls}">${escapeHtml(wizardDraft.architectureSummary)}</textarea>
-        </div>
-        <div class="space-y-1.5">
-          <label for="wiz-lessons" class="block text-xs font-medium">Key Lessons Learned</label>
-          <input id="wiz-lessons" name="lessonsLearned" value="${escapeHtml(wizardDraft.lessonsLearned)}" placeholder="What changed between Rev-A and verified bench sign-off?" class="${inputCls}" />
-        </div>
-        <div class="space-y-1.5">
-          <label for="wiz-video" class="block text-xs font-medium">Demo Video URL (Optional)</label>
-          <input id="wiz-video" name="demoVideoUrl" type="url" value="${escapeHtml(wizardDraft.demoVideoUrl)}" placeholder="https://..." class="${inputCls} font-mono" />
-        </div>
-        <div id="wiz-images-mount"></div>
-      `;
+          <div id="wiz-images-mount"></div>
+        `;
+      } else {
+        fieldsHtml = `
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="space-y-1.5">
+              <label for="wiz-platform" class="block text-xs font-medium">Technologies Used <span class="text-copper">*</span></label>
+              <input id="wiz-platform" name="primaryPlatform" required value="${escapeHtml(wizardDraft.primaryPlatform)}" placeholder="e.g. STM32, Python, PyTorch, React, ROS 2" class="${inputCls}" />
+            </div>
+            <div class="space-y-1.5">
+              <label for="wiz-sensors" class="block text-xs font-medium">Hardware / Components (Optional)</label>
+              <input id="wiz-sensors" name="sensors" value="${escapeHtml(wizardDraft.sensors)}" placeholder="e.g. Sensors, actuators, modules" class="${inputCls}" />
+            </div>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="space-y-1.5">
+              <label for="wiz-video" class="block text-xs font-medium">Demo Video Link (Optional)</label>
+              <input id="wiz-video" name="demoVideoUrl" type="url" value="${escapeHtml(wizardDraft.demoVideoUrl)}" placeholder="https://..." class="${inputCls} font-mono" />
+            </div>
+            <div class="space-y-1.5">
+              <label for="wiz-gh" class="block text-xs font-medium">Project / Repository Link (Optional)</label>
+              <input id="wiz-gh" name="githubUrl" type="url" value="${escapeHtml(wizardDraft.githubUrl)}" placeholder="https://github.com/..." class="${inputCls} font-mono" />
+            </div>
+          </div>
+          <div id="wiz-images-mount"></div>
+        `;
+      }
     } else {
       const totalPhotos = 1 + (Array.isArray(wizardDraft.galleryImages) ? wizardDraft.galleryImages.length : 0);
       fieldsHtml = `
         <div class="rounded-lg border border-border bg-background p-4 text-xs space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
-            <span class="font-heading text-sm font-bold text-foreground">${escapeHtml(wizardDraft.title || "Untitled Prototype")}</span>
-            ${statusPillHtml(wizardDraft.status)}
+            <span class="font-heading text-sm font-bold text-foreground">${escapeHtml(wizardDraft.title || "Untitled Submission")}</span>
+            ${statusPillHtml("Pending Review")}
           </div>
           <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
             <div class="aspect-16/10 shrink-0 overflow-hidden rounded-md border border-border bg-muted" style="width:9rem">
@@ -1506,28 +1601,32 @@
             <div class="min-w-0 flex-1 space-y-2">
               <p class="text-muted-foreground">${escapeHtml(wizardDraft.tagline)}</p>
               <dl class="grid grid-cols-2 gap-2 font-mono text-[0.6875rem]">
-                <div><dt class="text-muted-foreground">Classification</dt><dd class="${isCommercial ? "text-copper" : "text-foreground"}">${isCommercial ? "Commercial Product Listing" : "Normal / Academic Archive"}</dd></div>
-                <div><dt class="text-muted-foreground">Domain</dt><dd class="text-foreground">${escapeHtml(wizardDraft.domain)}</dd></div>
-                <div><dt class="text-muted-foreground">Platform</dt><dd class="text-foreground">${escapeHtml(wizardDraft.primaryPlatform)}</dd></div>
-                <div><dt class="text-muted-foreground">Team Builders</dt><dd class="text-foreground">${1 + (Array.isArray(wizardDraft.taggedMembers) ? wizardDraft.taggedMembers.length : 0)} member${(wizardDraft.taggedMembers && wizardDraft.taggedMembers.length) ? "s" : ""}</dd></div>
-                <div><dt class="text-muted-foreground">Project Photos</dt><dd class="text-lab">${totalPhotos} attached (${wizardDraft.coverImage.startsWith("data:image/") ? "Custom Upload" : "Preset"})</dd></div>
-                <div class="col-span-2"><dt class="text-muted-foreground">${isCommercial ? "Pricing &amp; Stock" : escapeHtml(wizardDraft.keySpecLabel)}</dt><dd class="text-lab">${isCommercial ? `₹${escapeHtml(wizardDraft.priceInr)} · ${escapeHtml(wizardDraft.stockCount)} units` : escapeHtml(wizardDraft.keySpecValue)}</dd></div>
+                <div><dt class="text-muted-foreground">Project Type</dt><dd class="${isCommercial ? "text-copper" : "text-lab"} font-semibold">${isCommercial ? "Commercialized Project" : "Regular Project"}</dd></div>
+                <div><dt class="text-muted-foreground">Category</dt><dd class="text-foreground">${escapeHtml(wizardDraft.domain)}</dd></div>
+                <div><dt class="text-muted-foreground">${isCommercial ? "Builder Lead" : "Project Leader"}</dt><dd class="text-foreground">${escapeHtml(wizardDraft.teamLeader || "—")}</dd></div>
+                <div><dt class="text-muted-foreground">Team Members</dt><dd class="text-foreground">${1 + (Array.isArray(wizardDraft.taggedMembers) ? wizardDraft.taggedMembers.length : 0)}</dd></div>
+                <div><dt class="text-muted-foreground">Images</dt><dd class="text-lab">${totalPhotos} attached</dd></div>
+                ${
+                  isCommercial
+                    ? `<div><dt class="text-muted-foreground">Pricing &amp; Ordering</dt><dd class="text-copper">${wizardDraft.priceInr ? `₹${escapeHtml(wizardDraft.priceInr)}` : "On Request"} · ${escapeHtml(wizardDraft.orderOption)}</dd></div>`
+                    : `<div><dt class="text-muted-foreground">Technologies</dt><dd class="text-foreground">${escapeHtml(wizardDraft.primaryPlatform)}</dd></div>`
+                }
               </dl>
             </div>
           </div>
         </div>
         <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-background p-3 text-xs">
           <input id="wiz-agree" type="checkbox" ${wizardDraft.agreedOriginal ? "checked" : ""} class="mt-0.5 size-4 accent-lab" />
-          <span class="text-muted-foreground">I confirm this prototype was built and bench-tested at IEDC Hardware Lab and all schematic/firmware credits are accurate.</span>
+          <span class="text-muted-foreground">I confirm this submission is accurate and associated with my student profile for IEDC admin review.</span>
         </label>
       `;
     }
 
-    const progressPct = Math.round(((currentStep + 1) / WIZARD_STEPS.length) * 100);
+    const progressPct = Math.round(((currentStep + 1) / steps.length) * 100);
     return `
       <form id="lab-wizard-form" novalidate class="space-y-4">
         <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="font-mono font-semibold text-lab">Step ${WIZARD_STEPS[currentStep].step} / 06 — ${escapeHtml(WIZARD_STEPS[currentStep].title)}</span>
+          <span class="font-mono font-semibold text-lab">Step ${steps[currentStep].step} / 0${steps.length} — ${escapeHtml(steps[currentStep].title)}</span>
           <span class="font-mono text-muted-foreground">${progressPct}%</span>
         </div>
         <div class="h-1.5 w-full overflow-hidden rounded-full bg-border/80">
@@ -1546,17 +1645,17 @@
             <span>Previous</span>
           </button>
           ${
-            currentStep < WIZARD_STEPS.length - 1
+            currentStep < steps.length - 1
               ? `
             <button type="submit" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-lab">
-              <span>Continue to ${WIZARD_STEPS[currentStep + 1].step}</span>
+              <span>${currentStep === 0 ? "Continue to Form" : `Continue to ${steps[currentStep + 1].step}`}</span>
               ${ICONS.arrowRight("size-3.5")}
             </button>
           `
               : `
             <button type="submit" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-lab px-4 text-xs font-medium text-white hover:bg-lab/90">
               ${ICONS.plusCircle("size-3.5")}
-              <span>Publish Prototype Dossier</span>
+              <span>${isCommercial ? "Submit Commercialized Project" : "Submit Regular Project"}</span>
             </button>
           `
           }
@@ -1577,18 +1676,31 @@
 
   function validateCurrentWizardStep() {
     if (currentStep === 0) {
-      if (!wizardDraft.title.trim()) return "Enter a project title.";
-      if (!wizardDraft.tagline.trim()) return "Enter a one-line summary.";
-      if (!wizardDraft.problemStatement.trim()) return "Enter the problem statement.";
+      if (wizardDraft.projectType !== "normal" && wizardDraft.projectType !== "commercial") {
+        return "Please select Regular Project or Commercialized Project to continue.";
+      }
     } else if (currentStep === 1) {
-      if (!wizardDraft.teamLeader.trim()) return "Enter the team leader name.";
+      if (!wizardDraft.title.trim()) {
+        return wizardDraft.projectType === "commercial"
+          ? "Enter the product or service name."
+          : "Enter a project title.";
+      }
+      if (!wizardDraft.tagline.trim()) return "Enter a short summary.";
+      if (!wizardDraft.problemStatement.trim()) return "Enter a description.";
     } else if (currentStep === 2) {
-      if (!wizardDraft.primaryPlatform.trim()) return "Enter your primary MCU or board platform.";
-      if (!wizardDraft.keySpecValue.trim()) return "Enter a measured benchmark metric value.";
+      if (!wizardDraft.teamLeader.trim()) {
+        return wizardDraft.projectType === "commercial"
+          ? "Enter the builder or developer name."
+          : "Enter the project leader name.";
+      }
+    } else if (currentStep === 3) {
+      if (!wizardDraft.primaryPlatform.trim()) {
+        return wizardDraft.projectType === "commercial"
+          ? "Enter product or service specifications."
+          : "Enter technologies used.";
+      }
     } else if (currentStep === 4) {
-      if (!wizardDraft.architectureSummary.trim()) return "Summarize the architecture and test outcome.";
-    } else if (currentStep === 5) {
-      if (!wizardDraft.agreedOriginal) return "Please confirm the originality & bench-test declaration.";
+      if (!wizardDraft.agreedOriginal) return "Please confirm the submission accuracy checkbox.";
     }
     return "";
   }
@@ -1599,7 +1711,7 @@
     if (!toolkitRoot) return;
 
     const tabDefs = [
-      { id: "live", label: "6-Step Portal" },
+      { id: "live", label: "Dynamic Form" },
       { id: "validate", label: "Verify CLI" },
       { id: "template", label: "data.js Template" },
     ];
@@ -1678,14 +1790,29 @@
         prefix: "wiz-img",
       });
     }
-    const typeSelect = document.getElementById("wiz-project-type");
+    const changeTypeBtn = document.getElementById("wiz-change-type-btn");
     const prevBtn = document.getElementById("wizard-prev-btn");
     const errEl = document.getElementById("wizard-err-banner");
     const newBtn = document.getElementById("wizard-new-btn");
 
-    if (typeSelect && wizardForm) {
-      typeSelect.addEventListener("change", () => {
+    toolkitRoot.querySelectorAll("[data-pick-project-type]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const picked = btn.getAttribute("data-pick-project-type");
+        if (picked === "normal" || picked === "commercial") {
+          wizardDraft.projectType = picked;
+          wizardDraft.domain =
+            picked === "commercial" ? COMMERCIAL_CATEGORIES[0] : REGULAR_CATEGORIES[0];
+          wizardDraft.status = picked === "commercial" ? "Deployed" : "Prototype";
+          currentStep = 1;
+          renderToolkitTabs();
+        }
+      });
+    });
+
+    if (changeTypeBtn && wizardForm) {
+      changeTypeBtn.addEventListener("click", () => {
         persistCurrentWizardFields(wizardForm);
+        currentStep = 0;
         renderToolkitTabs();
       });
     }
@@ -1694,9 +1821,12 @@
       newBtn.addEventListener("click", () => {
         publishedResult = null;
         currentStep = 0;
+        wizardDraft.projectType = "";
         wizardDraft.title = "";
         wizardDraft.tagline = "";
         wizardDraft.problemStatement = "";
+        wizardDraft.priceInr = "";
+        wizardDraft.stockCount = "";
         wizardDraft.coverImage = "images/projects/autonomous-warehouse-rover.jpg";
         wizardDraft.coverCaption = "";
         wizardDraft.galleryImages = [];
@@ -1729,13 +1859,19 @@
           }
           return;
         }
-        if (currentStep < WIZARD_STEPS.length - 1) {
+        const steps = getActiveWizardSteps();
+        if (currentStep < steps.length - 1) {
           currentStep += 1;
           renderToolkitTabs();
           return;
         }
         if (window.IEDCAuth) {
-          publishedResult = window.IEDCAuth.addSubmittedBuild(wizardDraft);
+          publishedResult = window.IEDCAuth.addSubmittedBuild(
+            Object.assign({}, wizardDraft, {
+              architectureSummary:
+                wizardDraft.architectureSummary || wizardDraft.problemStatement,
+            })
+          );
           renderToolkitTabs();
         }
       });

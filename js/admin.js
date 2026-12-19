@@ -447,18 +447,18 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
             <h2 class="font-heading text-lg font-semibold">Projects &amp; Commercial Marketplace Control (${visible.length})</h2>
-            <p class="text-xs text-muted-foreground">Reclassify Normal vs Commercial products, tune pricing &amp; inventory, feature homepage spotlights, or remove/hide builds.</p>
+            <p class="text-xs text-muted-foreground">Review and approve Regular Projects and Commercialized Projects independently, tune pricing/inventory, or feature homepage spotlights.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <input id="admin-proj-search" type="search" value="${escapeHtml(state.projectSearch)}" placeholder="Search builds or slug…" class="h-9 rounded-md border border-input bg-background px-3 text-xs outline-none" />
             <select id="admin-proj-type" class="h-9 rounded-md border border-input bg-background px-2.5 text-xs outline-none">
               <option value="all" ${state.projectTypeFilter === "all" ? "selected" : ""}>All Types</option>
-              <option value="normal" ${state.projectTypeFilter === "normal" ? "selected" : ""}>Normal / Academic</option>
-              <option value="commercial" ${state.projectTypeFilter === "commercial" ? "selected" : ""}>Commercial Products</option>
+              <option value="normal" ${state.projectTypeFilter === "normal" ? "selected" : ""}>Regular Projects</option>
+              <option value="commercial" ${state.projectTypeFilter === "commercial" ? "selected" : ""}>Commercialized Projects</option>
             </select>
             <a href="lab.html#submit" class="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-lab">
               ${ICONS.plusCircle("size-3.5")}
-              <span>New Build</span>
+              <span>Submit Project</span>
             </a>
           </div>
         </div>
@@ -471,8 +471,15 @@
               const isCommercial = p.projectType === "commercial";
               const isFeatured = settings.featuredSlug ? settings.featuredSlug === p.slug : Boolean(p.featured);
               const isSelected = selectedSet.has(p.slug);
-              const price = (p.product && p.product.priceInr) || 4500;
-              const stock = (p.product && p.product.stockCount) ?? 5;
+              const approvalStatus = p.trackingStatus || "Pending Review";
+              const approvalCls =
+                approvalStatus === "Approved" || approvalStatus === "Published"
+                  ? "bg-lab-soft text-lab"
+                  : approvalStatus === "Rejected"
+                    ? "bg-destructive/5 text-destructive"
+                    : "bg-copper-soft text-copper";
+              const price = (p.product && p.product.priceInr) || 0;
+              const stock = (p.product && p.product.stockCount) ?? 0;
 
               return `
             <div class="rounded-xl border ${isHidden ? "border-destructive/35 bg-destructive/5" : "border-border bg-background"} p-4 space-y-3">
@@ -482,20 +489,24 @@
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
                       <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="font-heading text-sm font-semibold text-foreground hover:text-lab">${escapeHtml(p.title)}</a>
-                      <span class="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px]">${isSubmitted ? "Student Submitted" : "Core Archive"}</span>
+                      <span class="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px]">${isCommercial ? "Commercialized" : "Regular Project"}</span>
+                      <span class="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium ${approvalCls}">${escapeHtml(approvalStatus)}</span>
                       ${isFeatured ? `<span class="rounded bg-lab-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">Homepage Spotlight</span>` : ""}
                       ${isSelected ? `<span class="rounded bg-copper-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-copper">Selected Build</span>` : ""}
                       ${isHidden ? `<span class="rounded bg-destructive/5 px-1.5 py-0.5 font-mono text-[10px] text-destructive">Hidden</span>` : ""}
                     </div>
-                    <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(p.slug)} · ${escapeHtml(p.domain)} · ${escapeHtml(p.primaryPlatform)}</p>
+                    <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(p.slug)} · ${escapeHtml(p.domain)} · ${escapeHtml(p.primaryPlatform)}${p.authorName ? ` · By ${escapeHtml(p.authorName)}` : ""}</p>
                   </div>
                 </div>
               </div>
 
               <div class="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+                <select data-proj-approval="${escapeHtml(p.slug)}" aria-label="Approval status" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]">
+                  ${["Pending Review", "Approved", "Rejected"].map((st) => `<option value="${st}" ${approvalStatus === st ? "selected" : ""}>${st}</option>`).join("")}
+                </select>
                 <select data-proj-type="${escapeHtml(p.slug)}" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]">
-                  <option value="normal" ${!isCommercial ? "selected" : ""}>Normal / Academic</option>
-                  <option value="commercial" ${isCommercial ? "selected" : ""}>Commercial Product</option>
+                  <option value="normal" ${!isCommercial ? "selected" : ""}>Regular Project</option>
+                  <option value="commercial" ${isCommercial ? "selected" : ""}>Commercialized Project</option>
                 </select>
                 <select data-proj-status="${escapeHtml(p.slug)}" class="h-8 rounded-sm border border-input bg-card px-2 font-mono text-[11px]">
                   ${["Prototype", "Deployed", "Award Winner"].map((s) => `<option value="${s}" ${p.status === s ? "selected" : ""}>${s}</option>`).join("")}
@@ -1004,6 +1015,16 @@
         render();
       });
     }
+
+    root.querySelectorAll("[data-proj-approval]").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const slug = sel.getAttribute("data-proj-approval") || "";
+        const res = await auth.adminUpdateProject(slug, { trackingStatus: sel.value });
+        state.actionMsg = res.ok ? `Approval status for ${slug} updated to ${sel.value}.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        render();
+      });
+    });
 
     root.querySelectorAll("[data-proj-type]").forEach((sel) => {
       sel.addEventListener("change", async () => {
