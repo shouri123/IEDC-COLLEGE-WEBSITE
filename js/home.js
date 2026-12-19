@@ -9,6 +9,7 @@
     getDomainCounts,
     filterProjects,
     escapeHtml,
+    safeImageUrl,
     ICONS,
     statusBadgeHtml,
     renderProjectCardHtml,
@@ -32,6 +33,11 @@
       renderHeader("selected");
     });
   }
+
+  const escSel = (v) =>
+    typeof CSS !== "undefined" && typeof CSS.escape === "function"
+      ? CSS.escape(String(v ?? ""))
+      : String(v ?? "").replace(/["\\]/g, "\\$&");
 
   // Hero Metadata & Metrics
   function computeYearsRange() {
@@ -539,7 +545,7 @@
 
         <div class="group relative aspect-16/10 w-full overflow-hidden bg-muted">
           <img
-            src="${escapeHtml(current.coverImage)}"
+            src="${escapeHtml(safeImageUrl(current.coverImage))}"
             alt="${escapeHtml(current.title)}"
             width="1280"
             height="720"
@@ -648,7 +654,7 @@
         if (pinId && pinId !== activeHeroPinId) {
           activeHeroPinId = pinId;
           renderSpecimenDeck(
-            shouldFocus ? `[data-hero-pin="${pinId}"]` : undefined,
+            shouldFocus ? `[data-hero-pin="${escSel(pinId)}"]` : undefined,
             "pin"
           );
         }
@@ -703,7 +709,7 @@
         const pinCard = specimenRoot.querySelector('[aria-live="polite"]');
         if (pinCard) window.IEDCMotion.animateSwap(pinCard, { y: 6, duration: 0.24 });
         const activePinEl = specimenRoot.querySelector(
-          `[data-hero-pin="${activeHeroPinId}"]`
+          `[data-hero-pin="${escSel(activeHeroPinId)}"]`
         );
         if (gsap && activePinEl) {
           gsap.fromTo(
@@ -805,7 +811,7 @@
         <div class="grid items-stretch lg:grid-cols-12">
           <div class="relative min-h-60 overflow-hidden bg-muted lg:col-span-5">
             <img
-              src="${escapeHtml(featuredBuild.coverImage)}"
+              src="${escapeHtml(safeImageUrl(featuredBuild.coverImage))}"
               alt="${escapeHtml(featuredBuild.title)}"
               width="1280"
               height="720"
@@ -981,7 +987,7 @@
 
                 <div class="relative aspect-16/10 w-full overflow-hidden bg-muted">
                   <img
-                    src="${escapeHtml(project.coverImage)}"
+                    src="${escapeHtml(safeImageUrl(project.coverImage))}"
                     alt="${escapeHtml(project.title)}"
                     width="1280"
                     height="720"
@@ -1043,7 +1049,7 @@
         const role = btn.getAttribute("data-pin-role") || "stage";
         activePinsBySlug[slug] = pinId;
         renderSelectedSpreads(
-          `[data-spread-slug="${slug}"][data-pin-id="${pinId}"][data-pin-role="${role}"]`,
+          `[data-spread-slug="${escSel(slug)}"][data-pin-id="${escSel(pinId)}"][data-pin-role="${escSel(role)}"]`,
           slug
         );
       });
@@ -1060,7 +1066,7 @@
         const nextPin = pins[(Math.max(0, curIdx) + delta + pins.length) % pins.length];
         activePinsBySlug[slug] = nextPin.id;
         renderSelectedSpreads(
-          `[data-spread-slug="${slug}"][data-pin-id="${nextPin.id}"][data-pin-role="${role}"]`,
+          `[data-spread-slug="${escSel(slug)}"][data-pin-id="${escSel(nextPin.id)}"][data-pin-role="${escSel(role)}"]`,
           slug
         );
       });
@@ -1068,14 +1074,14 @@
 
     if (swappedSlug && window.IEDCMotion && !window.IEDCMotion.isReducedMotion()) {
       const targetBtn = spreadsRoot.querySelector(
-        `[data-spread-slug="${swappedSlug}"]`
+        `[data-spread-slug="${escSel(swappedSlug)}"]`
       );
       const frame = targetBtn ? targetBtn.closest(".js-spread-frame") : null;
       const inspector = frame ? frame.querySelector('[aria-live="polite"]') : null;
       if (inspector) window.IEDCMotion.animateSwap(inspector, { y: 6, duration: 0.24 });
       const activeSpreadPin = frame
         ? frame.querySelector(
-            `[data-pin-role="stage"][data-pin-id="${activePinsBySlug[swappedSlug]}"]`
+            `[data-pin-role="stage"][data-pin-id="${escSel(activePinsBySlug[swappedSlug])}"]`
           )
         : null;
       if (window.gsap && activeSpreadPin) {

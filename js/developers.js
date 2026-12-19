@@ -2,6 +2,8 @@
   const {
     siteConfig,
     escapeHtml,
+    safeHref,
+    safeImageUrl,
     ICONS,
     renderHeader,
     renderFooter,
@@ -61,12 +63,21 @@
 
   grid.innerHTML = developers
     .map((dev, idx) => {
-      const imgSrc = findDevAvatar(dev);
+      const imgSrc = safeImageUrl(findDevAvatar(dev), "images/projects/stm32-cnc-pcb-mill.jpg");
       const isCopper = dev.tone === "copper";
       const code = dev.code || `DEV-0${idx + 1}`;
-      const githubHref = dev.githubUrl || "https://github.com/shouri123/IEDC-COLLEGE-WEBSITE";
-      const linkedinHref = dev.linkedinUrl || "https://www.linkedin.com/";
-      const gmailHref = dev.email ? `mailto:${dev.email}` : "mailto:iedc-hardware@college.edu";
+      const githubHref = safeHref(
+        dev.githubUrl || "https://github.com/shouri123/IEDC-COLLEGE-WEBSITE",
+        { fallback: "https://github.com/shouri123/IEDC-COLLEGE-WEBSITE" }
+      );
+      const linkedinHref = safeHref(
+        dev.linkedinUrl || "https://www.linkedin.com/",
+        { httpOnly: true, fallback: "https://www.linkedin.com/" }
+      );
+      const gmailHref = safeHref(
+        dev.email ? `mailto:${dev.email}` : "mailto:iedc-hardware@college.edu",
+        { allowMailto: true, fallback: "mailto:iedc-hardware@college.edu" }
+      );
       const footerLabel = dev.handle || (dev.isOpenSlot ? "Apply at IEDC Lab" : "GitHub");
       const titleHoverCls = isCopper ? "group-hover:text-copper" : "group-hover:text-lab";
       const accentTextCls = isCopper ? "text-copper" : "text-lab";

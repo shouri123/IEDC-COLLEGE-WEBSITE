@@ -3,6 +3,7 @@
     HARDWARE_PROJECTS,
     siteConfig,
     escapeHtml,
+    safeImageUrl,
     formatPriceInr,
     ICONS,
     renderHeader,
@@ -255,8 +256,8 @@
                     </div>
                     <div class="flex items-center justify-center rounded-lg border border-border bg-muted p-3">
                       ${
-                        st.idCardImage
-                          ? `<img src="${escapeHtml(st.idCardImage)}" alt="College ID card for ${escapeHtml(st.name)}" class="id-card-preview-img rounded-sm border border-border bg-white" />`
+                        st.idCardImage && safeImageUrl(st.idCardImage)
+                          ? `<img src="${escapeHtml(safeImageUrl(st.idCardImage))}" alt="College ID card for ${escapeHtml(st.name)}" class="id-card-preview-img rounded-sm border border-border bg-white" />`
                           : `<span class="text-xs text-muted-foreground">No ID image attached</span>`
                       }
                     </div>
@@ -485,7 +486,7 @@
             <div class="rounded-xl border ${isHidden ? "border-destructive/35 bg-destructive/5" : "border-border bg-background"} p-4 space-y-3">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="flex items-start gap-3 min-w-0 flex-1">
-                  <img src="${escapeHtml(p.coverImage)}" alt="${escapeHtml(p.title)}" class="aspect-16/10 shrink-0 rounded-sm border border-border object-cover" style="width:4.5rem" />
+                  <img src="${escapeHtml(safeImageUrl(p.coverImage))}" alt="${escapeHtml(p.title)}" class="aspect-16/10 shrink-0 rounded-sm border border-border object-cover" style="width:4.5rem" />
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
                       <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="font-heading text-sm font-semibold text-foreground hover:text-lab">${escapeHtml(p.title)}</a>
@@ -1049,8 +1050,12 @@
     root.querySelectorAll("[data-save-proj]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const slug = btn.getAttribute("data-save-proj") || "";
-        const priceEl = root.querySelector(`[data-proj-price="${CSS && CSS.escape ? CSS.escape(slug) : slug}"]`);
-        const stockEl = root.querySelector(`[data-proj-stock="${CSS && CSS.escape ? CSS.escape(slug) : slug}"]`);
+        const safeSlug =
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? CSS.escape(slug)
+            : slug.replace(/["\\]/g, "\\$&");
+        const priceEl = root.querySelector(`[data-proj-price="${safeSlug}"]`);
+        const stockEl = root.querySelector(`[data-proj-stock="${safeSlug}"]`);
         const res = await auth.adminUpdateProject(slug, {
           priceInr: priceEl ? Number(priceEl.value) : undefined,
           stockCount: stockEl ? Number(stockEl.value) : undefined,
