@@ -61,6 +61,7 @@
       adminAllowlist: [],
       bookings: [],
       componentRequests: [],
+      inventoryOverrides: {},
     };
   }
 
@@ -129,6 +130,10 @@
         componentRequests: Array.isArray(parsed.componentRequests)
           ? parsed.componentRequests.filter((r) => r && !LEGACY_SEEDED_REQ_IDS.has(r.id))
           : fallback.componentRequests,
+        inventoryOverrides:
+          parsed.inventoryOverrides && typeof parsed.inventoryOverrides === "object"
+            ? parsed.inventoryOverrides
+            : {},
       };
     } catch {
       return fallback;
@@ -148,11 +153,13 @@
   let cloudProjects = [];
   let cloudDirectory = [];
   let cloudSiteSettings = null;
+  let cloudInventory = {};
   let unsubUserDoc = null;
   let unsubBookings = null;
   let unsubProjects = null;
   let unsubDirectory = null;
   let unsubSiteSettings = null;
+  let unsubInventory = null;
   let cloudInitError = "";
 
   function notify() {
@@ -852,6 +859,25 @@
           );
         } catch {
           // Ignore siteSettings listener error
+        }
+
+        try {
+          unsubInventory = fsMod.onSnapshot(
+            fsMod.collection(db, "inventory"),
+            (snapshot) => {
+              const nextMap = {};
+              snapshot.forEach((docSnap) => {
+                nextMap[docSnap.id] = Object.assign({ id: docSnap.id }, docSnap.data());
+              });
+              cloudInventory = nextMap;
+              notify();
+            },
+            () => {
+              // Ignore if inventory rules are pending deploy
+            }
+          );
+        } catch {
+          // Ignore inventory listener error
         }
       } catch (err) {
         cloudInitError = formatFirebaseError(
@@ -2780,6 +2806,80 @@
     return { ok: true };
   }
 
+  function canManageInventory(userArg) {
+    const user = userArg || getUser();
+    if (!user) return false;
+    return isDeveloperAdmin(user) || user.accountType === "faculty";
+  }
+
+  function getInventoryMap() {
+    const base =
+      state.inventoryOverrides && typeof state.inventoryOverrides === "object"
+        ? Object.assign({}, state.inventoryOverrides)
+        : {};
+    if (cloudConfigured && cloudInventory && typeof cloudInventory === "object") {
+      return Object.assign(base, cloudInventory);
+    }
+    return base;
+  }
+
+  async function updateInventoryItem(itemData) {
+    const user = getUser();
+    if (!canManageInventory(user)) {
+      return {
+        ok: false,
+        error: "Only faculty members and Developer Admins can update lab inventory.",
+      };
+    }
+    const id = String((itemData && itemData.id) || "").trim().slice(0, 80);
+    if (!id) {
+      return { ok: false, error: "Invalid inventory item ID." };
+    }
+    const payload = {
+      id,
+      name: String(itemData.name || "Lab Component").trim().slice(0, 140) || "Lab Component",
+      partNumber: String(itemData.partNumber || "").trim().slice(0, 80),
+      category: String(itemData.category || "General").trim().slice(0, 60) || "General",
+      assetType: String(itemData.assetType || "Reusable Asset").trim().slice(0, 60) || "Reusable Asset",
+      quantity: clampInt(itemData.quantity, 0, 100000, 0),
+      unit: String(itemData.unit || "units").trim().slice(0, 30) || "units",
+      binLocation: String(itemData.binLocation || "").trim().slice(0, 100),
+      specs: String(itemData.specs || "").trim().slice(0, 300),
+      updatedBy: String(user.email || user.uid || user.id || "").slice(0, 160),
+      updatedAt: new Date().toISOString(),
+    };
+
+    if (cloudConfigured) {
+      await readyPromise;
+      if (!fbServices) {
+        return { ok: false, error: "Firebase SDK not ready." };
+      }
+      try {
+        await fbServices.setDoc(
+          fbServices.doc(fbServices.db, "inventory", id),
+          payload
+        );
+        cloudInventory = Object.assign({}, cloudInventory, { [id]: payload });
+        notify();
+        return { ok: true, item: payload };
+      } catch (err) {
+        return {
+          ok: false,
+          error: formatFirebaseError(err, "Unable to update inventory in Firestore."),
+        };
+      }
+    }
+
+    commit((prev) =>
+      Object.assign({}, prev, {
+        inventoryOverrides: Object.assign({}, prev.inventoryOverrides || {}, {
+          [id]: payload,
+        }),
+      })
+    );
+    return { ok: true, item: payload };
+  }
+
   function getComponentRequests() {
     const user = getUser();
     const list = state.componentRequests || [];
@@ -3587,6 +3687,9 @@
     rescheduleBenchBooking,
     addComponentRequest,
     cancelComponentRequest,
+    canManageInventory,
+    getInventoryMap,
+    updateInventoryItem,
     subscribe,
   };
 })();

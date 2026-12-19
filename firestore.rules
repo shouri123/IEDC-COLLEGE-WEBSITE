@@ -145,6 +145,22 @@ rules_version = '2';
 //   - createdAt: timestamp | string (required, immutable, if string max 40 chars)
 //   - updatedAt: timestamp | string (optional, if string max 40 chars)
 //
+// Collection: inventory
+// Document ID: {itemId} (1..80 chars, must equal document id)
+// Fields:
+//   - id: string (required, immutable, must equal document {itemId}, 1..80 chars)
+//   - name: string (required, 1..140 chars)
+//   - partNumber: string (required, 0..80 chars)
+//   - category: string (required, 1..60 chars)
+//   - assetType: string (required, 1..60 chars)
+//   - quantity: int (required, 0..100000)
+//   - unit: string (required, 1..30 chars)
+//   - binLocation: string (required, 0..100 chars)
+//   - specs: string (required, 0..300 chars)
+//   - updatedBy: string (optional, 0..160 chars)
+//   - updatedAt: timestamp | string (optional, if string max 40 chars)
+// Note: Publicly readable lab component inventory; writable/deletable only by approved faculty and Developer Admins.
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -934,6 +950,52 @@ service cloud.firestore {
              (!('updatedAt' in data) || isValidTimestampOrString(data.updatedAt, 40));
     }
 
+    function isValidInventoryItem(data, itemId) {
+      let requiredKeys = [
+        'id',
+        'name',
+        'partNumber',
+        'category',
+        'assetType',
+        'quantity',
+        'unit',
+        'binLocation',
+        'specs'
+      ];
+      let allowedKeys = [
+        'id',
+        'name',
+        'partNumber',
+        'category',
+        'assetType',
+        'quantity',
+        'unit',
+        'binLocation',
+        'specs',
+        'updatedBy',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedKeys) &&
+             hasRequiredFields(requiredKeys) &&
+             data.id is string &&
+             data.id == itemId &&
+             data.id.size() >= 1 &&
+             data.id.size() <= 80 &&
+             validStringLength(data, 'name', 1, 140) &&
+             validStringLength(data, 'partNumber', 0, 80) &&
+             validStringLength(data, 'category', 1, 60) &&
+             validStringLength(data, 'assetType', 1, 60) &&
+             data.quantity is int &&
+             data.quantity >= 0 &&
+             data.quantity <= 100000 &&
+             validStringLength(data, 'unit', 1, 30) &&
+             validStringLength(data, 'binLocation', 0, 100) &&
+             validStringLength(data, 'specs', 0, 300) &&
+             isValidOptionalString(data, 'updatedBy', 160) &&
+             (!('updatedAt' in data) || isValidTimestampOrString(data.updatedAt, 40));
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -1088,6 +1150,21 @@ service cloud.firestore {
 
       allow delete: if isDeveloperAdmin() ||
                        (isAuthenticated() && resource.data.buyerUid == request.auth.uid);
+    }
+
+    // Lab component inventory catalog.
+    // Publicly viewable by all visitors; writable and deletable only by approved faculty and Developer Admins.
+    match /inventory/{itemId} {
+      allow read: if true;
+
+      allow create: if (isApprovedFaculty() || isDeveloperAdmin()) &&
+                       isValidInventoryItem(request.resource.data, itemId);
+
+      allow update: if (isApprovedFaculty() || isDeveloperAdmin()) &&
+                       isValidInventoryItem(request.resource.data, itemId) &&
+                       areImmutableFieldsUnchanged(['id']);
+
+      allow delete: if isApprovedFaculty() || isDeveloperAdmin();
     }
 
     // Default deny-all fallback for any unspecified collections or subcollections

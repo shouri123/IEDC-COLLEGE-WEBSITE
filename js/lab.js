@@ -753,8 +753,22 @@
     }
 
     if (!invMountEl) return;
+    const invOverrides =
+      window.IEDCAuth && typeof window.IEDCAuth.getInventoryMap === "function"
+        ? window.IEDCAuth.getInventoryMap()
+        : {};
+    const canEditInv = Boolean(
+      window.IEDCAuth &&
+        typeof window.IEDCAuth.canManageInventory === "function" &&
+        window.IEDCAuth.canManageInventory()
+    );
+    const liveComponents = labComponents.map((c) => {
+      const ov = invOverrides[c.id];
+      return ov ? Object.assign({}, c, ov) : c;
+    });
+
     const q = invFilter.query.trim().toLowerCase();
-    const visible = labComponents.filter((c) => {
+    const visible = liveComponents.filter((c) => {
       if (invFilter.category !== "All" && c.category !== invFilter.category) {
         return false;
       }
@@ -775,6 +789,14 @@
     }
 
     invMountEl.innerHTML = `
+      ${
+        canEditInv
+          ? `<div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-lab/30 bg-lab-soft/45 px-3.5 py-2 text-xs">
+              <span class="font-medium text-foreground">Faculty &amp; Developer Admin Mode — You can update live inventory stock counts below.</span>
+              <span id="inv-save-status" class="font-mono text-[0.6875rem] text-lab"></span>
+            </div>`
+          : ""
+      }
       <div class="overflow-hidden rounded-xl border border-border bg-background">
         <div class="hidden grid-cols-12 gap-3 border-b border-border bg-card px-4 py-2.5 font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground md:grid">
           <div class="col-span-4">Component &amp; Part No.</div>
@@ -786,7 +808,7 @@
         <div class="divide-y divide-border">
           ${visible
             .map((c) => {
-              const isLow = c.quantity <= 4;
+              const isLow = Number(c.quantity) <= 4;
               return `
               <div class="grid items-center gap-3 px-4 py-3.5 md:grid-cols-12">
                 <div class="min-w-0 md:col-span-4">
@@ -804,9 +826,18 @@
                 </div>
                 <p class="text-xs leading-relaxed text-muted-foreground md:col-span-3">${escapeHtml(c.specs)}</p>
                 <div class="font-mono text-xs font-semibold tabular-nums md:col-span-1 md:text-right ${isLow ? "text-copper" : "text-lab"}">
-                  ${c.quantity} ${escapeHtml(c.unit)}
+                  ${
+                    canEditInv
+                      ? `<input type="number" min="0" max="100000" data-inv-qty="${escapeHtml(c.id)}" value="${escapeHtml(c.quantity)}" aria-label="Stock for ${escapeHtml(c.name)}" class="h-8 w-full rounded-sm border border-input bg-card px-1.5 text-right font-mono text-xs text-foreground outline-none focus-visible:border-ring" />`
+                      : `${escapeHtml(c.quantity)} ${escapeHtml(c.unit)}`
+                  }
                 </div>
-                <div class="flex md:col-span-2 md:justify-end">
+                <div class="flex flex-wrap gap-1.5 md:col-span-2 md:justify-end">
+                  ${
+                    canEditInv
+                      ? `<button type="button" data-inv-save="${escapeHtml(c.id)}" class="inline-flex h-8 cursor-pointer items-center rounded-md bg-lab px-2.5 text-xs font-medium text-white hover:bg-lab/90">Save</button>`
+                      : ""
+                  }
                   <button
                     type="button"
                     data-req-comp="${escapeHtml(c.id)}"
@@ -824,9 +855,32 @@
       </div>
     `;
 
+    invMountEl.querySelectorAll("[data-inv-save]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const compId = btn.getAttribute("data-inv-save") || "";
+        const comp = liveComponents.find((c) => c.id === compId);
+        const safeId =
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? CSS.escape(compId)
+            : compId;
+        const qtyEl = invMountEl.querySelector(`[data-inv-qty="${safeId}"]`);
+        if (!comp || !qtyEl || !window.IEDCAuth) return;
+        const res = await window.IEDCAuth.updateInventoryItem(
+          Object.assign({}, comp, { quantity: Number(qtyEl.value) })
+        );
+        const statusEl = document.getElementById("inv-save-status");
+        if (statusEl) {
+          statusEl.textContent = res.ok
+            ? `Updated ${comp.name} → ${res.item.quantity} ${comp.unit}`
+            : res.error;
+        }
+        if (res.ok) renderInventorySection();
+      });
+    });
+
     invMountEl.querySelectorAll("[data-req-comp]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const comp = labComponents.find(
+        const comp = liveComponents.find(
           (c) => c.id === btn.getAttribute("data-req-comp")
         );
         if (comp) openComponentRequestModal(comp);
@@ -1962,6 +2016,7 @@
       renderActiveBookings();
       syncSlotMatrix();
       renderComponentRequests();
+      renderInventorySection();
       renderSafetySection();
     });
   }
