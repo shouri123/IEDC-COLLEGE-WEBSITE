@@ -114,6 +114,7 @@ rules_version = '2';
 // Fields:
 //   - banner: string (0..500 chars) | map (optional, max 12 keys)
 //   - featuredSlug: string (optional, 0..160 chars)
+//   - selectedSlugs: list (optional, max 12 items)
 //   - hiddenBuiltinSlugs: list (optional, max 100 items)
 //   - projectOverrides: map (optional, max 100 entries)
 //   - labBayStatuses: map (optional, max 50 entries)
@@ -825,6 +826,7 @@ service cloud.firestore {
       let allowedKeys = [
         'banner',
         'featuredSlug',
+        'selectedSlugs',
         'hiddenBuiltinSlugs',
         'projectOverrides',
         'labBayStatuses',
@@ -841,6 +843,7 @@ service cloud.firestore {
              hasOnlyAllowedFields(allowedKeys) &&
              (!('banner' in data) || isValidSiteBanner(data.banner)) &&
              isValidOptionalString(data, 'featuredSlug', 160) &&
+             (!('selectedSlugs' in data) || isValidList(data.selectedSlugs, 12)) &&
              (!('hiddenBuiltinSlugs' in data) || isValidList(data.hiddenBuiltinSlugs, 100)) &&
              (!('projectOverrides' in data) ||
               (data.projectOverrides is map && data.projectOverrides.size() <= 100)) &&

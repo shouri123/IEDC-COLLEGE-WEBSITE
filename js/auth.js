@@ -18,6 +18,7 @@
       href: "",
     },
     featuredSlug: "",
+    selectedSlugs: [],
     hiddenBuiltinSlugs: [],
     projectOverrides: {},
     labBayStatuses: {},
@@ -907,6 +908,9 @@
       hiddenBuiltinSlugs: Array.isArray(src && src.hiddenBuiltinSlugs)
         ? src.hiddenBuiltinSlugs.slice()
         : [],
+      selectedSlugs: Array.isArray(src && src.selectedSlugs)
+        ? Array.from(new Set(src.selectedSlugs.map((s) => String(s || "").trim()).filter(Boolean))).slice(0, 12)
+        : [],
       projectOverrides:
         src && src.projectOverrides && typeof src.projectOverrides === "object"
           ? Object.assign({}, src.projectOverrides)
@@ -942,6 +946,15 @@
         p.featuredSlug !== undefined
           ? String(p.featuredSlug || "").trim().slice(0, 160)
           : prev.featuredSlug,
+      selectedSlugs: Array.isArray(p.selectedSlugs)
+        ? Array.from(
+            new Set(
+              p.selectedSlugs
+                .map((s) => String(s || "").trim().slice(0, 160))
+                .filter(Boolean)
+            )
+          ).slice(0, 12)
+        : prev.selectedSlugs,
       hiddenBuiltinSlugs: Array.isArray(p.hiddenBuiltinSlugs)
         ? p.hiddenBuiltinSlugs.map((s) => String(s).trim()).filter(Boolean).slice(0, 100)
         : prev.hiddenBuiltinSlugs,

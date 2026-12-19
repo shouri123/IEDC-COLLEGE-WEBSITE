@@ -847,9 +847,21 @@
   // Selected Spreads (#selected)
   const spreadsRoot = document.getElementById("selected-spreads");
   function getLiveSelectedProjects() {
+    const pool = getAllGalleryProjects();
+    const settings =
+      window.IEDCAuth && typeof window.IEDCAuth.getSiteSettings === "function"
+        ? window.IEDCAuth.getSiteSettings()
+        : null;
+    const adminSelected =
+      settings && Array.isArray(settings.selectedSlugs)
+        ? settings.selectedSlugs
+            .map((slug) => getProjectBySlug(slug, pool))
+            .filter(Boolean)
+        : [];
+    if (adminSelected.length > 0) return adminSelected;
     const curated = getSelectedProjects();
     if (curated.length > 0) return curated;
-    return getAllGalleryProjects().slice(0, 2);
+    return pool.slice(0, 2);
   }
   let selectedProjects = getLiveSelectedProjects();
   const activePinsBySlug = {};
@@ -1543,23 +1555,35 @@
       (window.IEDCAuth.getSiteSettings &&
         window.IEDCAuth.getSiteSettings().featuredSlug) ||
       "";
+    let lastSelectedKey = JSON.stringify(
+      (window.IEDCAuth.getSiteSettings &&
+        window.IEDCAuth.getSiteSettings().selectedSlugs) ||
+        []
+    );
     let lastDirCount =
       typeof window.IEDCAuth.getRegisteredMembers === "function"
         ? window.IEDCAuth.getRegisteredMembers().length
         : 0;
     window.IEDCAuth.subscribe(() => {
       const nextCount = window.IEDCAuth.getAllProjects().length;
-      const nextFeatured =
+      const curSettings =
         (window.IEDCAuth.getSiteSettings &&
-          window.IEDCAuth.getSiteSettings().featuredSlug) ||
-        "";
+          window.IEDCAuth.getSiteSettings()) ||
+        {};
+      const nextFeatured = curSettings.featuredSlug || "";
+      const nextSelectedKey = JSON.stringify(curSettings.selectedSlugs || []);
       const nextDirCount =
         typeof window.IEDCAuth.getRegisteredMembers === "function"
           ? window.IEDCAuth.getRegisteredMembers().length
           : 0;
-      if (nextCount !== lastKnownCount || nextFeatured !== lastFeaturedSlug) {
+      if (
+        nextCount !== lastKnownCount ||
+        nextFeatured !== lastFeaturedSlug ||
+        nextSelectedKey !== lastSelectedKey
+      ) {
         lastKnownCount = nextCount;
         lastFeaturedSlug = nextFeatured;
+        lastSelectedKey = nextSelectedKey;
         renderHeroMetrics();
         renderSpecimenDeck();
         renderFeaturedSpotlight();

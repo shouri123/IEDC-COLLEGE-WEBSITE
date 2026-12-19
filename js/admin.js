@@ -429,6 +429,8 @@
     const all = auth.getAllProjects({ includeHidden: true });
     const submittedSlugs = new Set(auth.getSubmittedBuilds().map((p) => p.slug));
     const hiddenSet = new Set(settings.hiddenBuiltinSlugs || []);
+    const selectedList = Array.isArray(settings.selectedSlugs) ? settings.selectedSlugs : [];
+    const selectedSet = new Set(selectedList);
     const pq = state.projectSearch.trim().toLowerCase();
 
     const visible = all.filter((p) => {
@@ -468,6 +470,7 @@
               const isHidden = hiddenSet.has(p.slug);
               const isCommercial = p.projectType === "commercial";
               const isFeatured = settings.featuredSlug ? settings.featuredSlug === p.slug : Boolean(p.featured);
+              const isSelected = selectedSet.has(p.slug);
               const price = (p.product && p.product.priceInr) || 4500;
               const stock = (p.product && p.product.stockCount) ?? 5;
 
@@ -481,6 +484,7 @@
                       <a href="project.html?slug=${encodeURIComponent(p.slug)}" class="font-heading text-sm font-semibold text-foreground hover:text-lab">${escapeHtml(p.title)}</a>
                       <span class="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px]">${isSubmitted ? "Student Submitted" : "Core Archive"}</span>
                       ${isFeatured ? `<span class="rounded bg-lab-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-lab">Homepage Spotlight</span>` : ""}
+                      ${isSelected ? `<span class="rounded bg-copper-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-copper">Selected Build</span>` : ""}
                       ${isHidden ? `<span class="rounded bg-destructive/5 px-1.5 py-0.5 font-mono text-[10px] text-destructive">Hidden</span>` : ""}
                     </div>
                     <p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(p.slug)} · ${escapeHtml(p.domain)} · ${escapeHtml(p.primaryPlatform)}</p>
@@ -506,6 +510,7 @@
                     : ""
                 }
                 <button type="button" data-feature-proj="${escapeHtml(p.slug)}" class="inline-flex h-8 cursor-pointer items-center rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:border-lab/40 hover:text-lab">${isFeatured ? "Featured" : "Set Featured"}</button>
+                <button type="button" data-toggle-selected="${escapeHtml(p.slug)}" class="inline-flex h-8 cursor-pointer items-center rounded-sm border ${isSelected ? "border-copper/40 bg-copper-soft text-copper" : "border-border bg-card hover:border-copper/40 hover:text-copper"} px-2.5 text-xs font-medium">${isSelected ? "Selected ✓" : "Add to Selected"}</button>
                 <button type="button" data-hide-proj="${escapeHtml(p.slug)}" class="inline-flex h-8 cursor-pointer items-center rounded-sm border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted">${isHidden ? "Restore to Site" : "Hide from Site"}</button>
                 ${
                   isSubmitted
@@ -649,8 +654,34 @@
           </form>
         </section>
 
-        <section class="rounded-2xl border border-border bg-card p-6 lg:col-span-5 space-y-4">
-          <div>
+        <section class="rounded-2xl border border-border bg-card p-6 lg:col-span-5 space-y-5">
+          <div class="space-y-3">
+            <div>
+              <h2 class="font-heading text-lg font-semibold">Homepage Selected Builds</h2>
+              <p class="mt-1 text-xs text-muted-foreground">Builds pinned to the <strong>Selected Builds</strong> section on <code class="font-mono">index.html</code>.</p>
+            </div>
+            ${(() => {
+              const selSlugs = Array.isArray(settings.selectedSlugs) ? settings.selectedSlugs : [];
+              if (selSlugs.length === 0) {
+                return `<p class="rounded-lg border border-dashed border-border bg-background p-3 text-xs text-muted-foreground">No builds pinned yet. Open <strong>Projects &amp; Products</strong> and click <strong>Add to Selected</strong> on any build.</p>`;
+              }
+              const allMap = new Map(auth.getAllProjects({ includeHidden: true }).map((p) => [p.slug, p]));
+              return `<div class="space-y-2">${selSlugs
+                .map((slug, idx) => {
+                  const proj = allMap.get(slug);
+                  return `<div class="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2">
+                    <div class="min-w-0">
+                      <p class="font-mono text-[10px] text-copper">0${idx + 1}</p>
+                      <p class="truncate text-xs font-medium text-foreground">${escapeHtml(proj ? proj.title : slug)}</p>
+                    </div>
+                    <button type="button" data-toggle-selected="${escapeHtml(slug)}" class="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-sm border border-border bg-card px-2 text-[11px] text-muted-foreground hover:text-destructive">Remove</button>
+                  </div>`;
+                })
+                .join("")}</div>`;
+            })()}
+          </div>
+
+          <div class="border-t border-border pt-4">
             <h2 class="font-heading text-lg font-semibold">Live Lab Station Status</h2>
             <p class="mt-1 text-xs text-muted-foreground">Override bay availability shown on the Lab OS console (<code class="font-mono">lab.html</code>).</p>
           </div>
@@ -1014,6 +1045,34 @@
         const slug = btn.getAttribute("data-feature-proj") || "";
         const res = await auth.updateSiteSettings({ featuredSlug: slug });
         state.actionMsg = res.ok ? `Homepage Spotlight updated to ${slug}.` : "";
+        state.errorMsg = res.ok ? "" : res.error;
+        render();
+      });
+    });
+
+    root.querySelectorAll("[data-toggle-selected]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const slug = btn.getAttribute("data-toggle-selected") || "";
+        const curSettings = auth.getSiteSettings();
+        const curList = Array.isArray(curSettings.selectedSlugs)
+          ? curSettings.selectedSlugs.slice()
+          : [];
+        const exists = curList.includes(slug);
+        if (!exists && curList.length >= 6) {
+          state.errorMsg = "You can pin up to 6 builds in the Selected Builds section. Remove one first.";
+          state.actionMsg = "";
+          render();
+          return;
+        }
+        const nextList = exists
+          ? curList.filter((s) => s !== slug)
+          : [...curList, slug];
+        const res = await auth.updateSiteSettings({ selectedSlugs: nextList });
+        state.actionMsg = res.ok
+          ? exists
+            ? `Removed ${slug} from Selected Builds.`
+            : `Added ${slug} to homepage Selected Builds.`
+          : "";
         state.errorMsg = res.ok ? "" : res.error;
         render();
       });
