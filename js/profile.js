@@ -344,7 +344,7 @@
         <header class="flex items-center justify-between gap-2 border-b border-border pb-3">
           <div class="flex items-center gap-2">
             <span aria-hidden="true" class="bp-pulse-node size-2 rounded-full bg-lab"></span>
-            <h2 id="heading-availability" class="font-heading text-sm font-bold text-foreground">Block C Makerspace Now</h2>
+            <h2 id="heading-availability" class="font-heading text-sm font-bold text-foreground">IEDC Lab Status Now</h2>
           </div>
           <span class="font-mono text-xs tabular-nums text-lab">09:00 – 18:30</span>
         </header>

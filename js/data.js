@@ -100,7 +100,7 @@
   ];
 
   const siteConfig = {
-    collegeName: "College of Engineering IEDC",
+    collegeName: "Institute of Engineering and Management",
     shortName: "IEDC Hardware Lab",
     heroStatement: "We design, solder, and field-test student hardware on campus.",
     heroSubhead:
@@ -108,8 +108,8 @@
     tagline: "Student-built hardware from the campus makerspace.",
     description:
       "An open engineering portfolio of student hardware prototypes, custom PCBs, robotics platforms, and embedded systems built at the Innovation and Entrepreneurship Development Cell.",
-    location: "Block C, Ground Floor Makerspace",
-    venueAddress: "Innovation & Entrepreneurship Development Cell, Engineering Campus",
+    location: "GN-34/2, Sector V, Bidhannagar, Kolkata, West Bengal 700091",
+    venueAddress: "GN-34/2, Sector V, Bidhannagar, Kolkata, West Bengal 700091",
     hours: "Mon–Sat · 09:00 – 18:30",
     coordinatorEmail: "iedc-hardware@college.edu",
     mapEmbedUrl:

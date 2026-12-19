@@ -375,7 +375,7 @@
               </p>
             </div>
             <p class="text-xs leading-relaxed text-muted-foreground">
-              Inventory has been updated live. Coordinate pickup or invoice settlement with the IEDC Hardware Lab team at Block C Makerspace.
+              Inventory has been updated live. Coordinate pickup or invoice settlement with the IEDC Hardware Lab team at Institute of Engineering and Management (GN-34/2, Sector V, Bidhannagar, Kolkata 700091).
             </p>
             <div class="flex justify-end gap-2 pt-1">
               <button type="button" id="order-done-btn" class="inline-flex h-9 cursor-pointer items-center rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-lab">
