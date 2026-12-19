@@ -235,7 +235,7 @@
     const dirPayload = {
       uid: String(uid),
       name: String(profile.name || "Student Builder").trim().slice(0, 100) || "Student Builder",
-      department: String(profile.department || "ECE").trim().slice(0, 60) || "ECE",
+      department: String(profile.department || "ECE").trim().slice(0, 120) || "ECE",
       batchYear: clampInt(profile.batchYear, 2020, 2040, accountType === "faculty" ? 2024 : 2027),
       role: String(profile.role || (accountType === "faculty" ? "Faculty Advisor" : "Student Builder")).trim().slice(0, 80) || "Student Builder",
       accountType,
@@ -329,7 +329,7 @@
       accountType,
       name: baseName.slice(0, 100),
       email: email.length >= 3 ? email : "member@college.edu",
-      department: String(ov.department || "ECE").trim().slice(0, 60) || "ECE",
+      department: String(ov.department || "ECE").trim().slice(0, 120) || "ECE",
       batchYear: clampInt(
         ov.batchYear,
         2020,
@@ -2113,7 +2113,7 @@
         department:
           String(patch.department || cloudUser.department || "ECE")
             .trim()
-            .slice(0, 60) || "ECE",
+            .slice(0, 120) || "ECE",
         batchYear: clampInt(
           patch.batchYear,
           2020,
@@ -2319,7 +2319,7 @@
       department:
         ((input.department && String(input.department).trim()) ||
         builder.department ||
-        "ECE").slice(0, 80),
+        "ECE").slice(0, 120),
       batchYear: clampInt(builder.batchYear, 2020, 2040, 2026),
       githubUrl: /^https?:\/\//i.test(String((input.githubUrl && input.githubUrl.trim()) || builder.githubUrl || ""))
         ? String((input.githubUrl && input.githubUrl.trim()) || builder.githubUrl).trim().slice(0, 200)
@@ -2352,7 +2352,7 @@
       const entry = {
         name: tmName,
         role: String(tm.projectRole || tm.role || "Teammate").trim().slice(0, 100) || "Teammate",
-        department: String(tm.department || "ECE").trim().slice(0, 80) || "ECE",
+        department: String(tm.department || "ECE").trim().slice(0, 120) || "ECE",
         batchYear: clampInt(tm.batchYear, 2020, 2040, 2026),
         githubUrl: /^https?:\/\//i.test(String(tm.githubUrl || "").trim())
           ? String(tm.githubUrl).trim().slice(0, 200)
@@ -2987,7 +2987,7 @@
       cleanPatch.role = String(patch.role).trim().slice(0, 80) || "Member";
     }
     if (patch.department !== undefined) {
-      cleanPatch.department = String(patch.department).trim().slice(0, 60) || "ECE";
+      cleanPatch.department = String(patch.department).trim().slice(0, 120) || "ECE";
     }
     if (patch.batchYear !== undefined) {
       cleanPatch.batchYear = clampInt(patch.batchYear, 2020, 2040, 2026);

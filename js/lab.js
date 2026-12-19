@@ -1363,7 +1363,14 @@
           </div>
           <div class="space-y-1.5">
             <label for="wiz-dept" class="block text-xs font-medium">Department</label>
-            <input id="wiz-dept" name="department" value="${escapeHtml(wizardDraft.department)}" placeholder="e.g. ECE / ME / EEE" class="${inputCls}" />
+            <select id="wiz-dept" name="department" class="${inputCls}">
+              ${(() => {
+                const list = (window.IEDC && Array.isArray(window.IEDC.IEM_DEPARTMENTS)) ? window.IEDC.IEM_DEPARTMENTS : [];
+                const cur = String(wizardDraft.department || "").trim();
+                const options = cur && !list.includes(cur) ? [cur, ...list] : list;
+                return options.map((d) => `<option value="${escapeHtml(d)}" ${d === cur ? "selected" : ""}>${escapeHtml(d)}</option>`).join("");
+              })()}
+            </select>
           </div>
         </div>
         <div class="grid gap-4 sm:grid-cols-2">

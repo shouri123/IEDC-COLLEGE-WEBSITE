@@ -1,4 +1,21 @@
 (function () {
+  const IEM_DEPARTMENTS = [
+    "Computer Science & Engineering (CSE)",
+    "Information Technology (IT)",
+    "Electronics & Communication Engineering (ECE)",
+    "Electrical Engineering (EE)",
+    "Electrical & Electronics Engineering (EEE)",
+    "Mechanical Engineering (ME)",
+    "Computer Science & Business Systems (CSBS)",
+    "Computer Science & Engineering (Artificial Intelligence & Machine Learning)",
+    "Computer Science & Engineering (Artificial Intelligence)",
+    "Computer Science & Engineering (Internet of Things)",
+    "Computer Science & Engineering (IoT and Cyber Security & Blockchain Technology)",
+    "Computer Applications (BCA/MCA)",
+    "Business Administration (BBA/MBA)",
+    "Basic Science & Humanities (BSH)",
+  ];
+
   const HARDWARE_DOMAINS = [
     "Robotics",
     "IoT",
@@ -797,6 +814,7 @@
   }
 
   window.IEDC = Object.assign(window.IEDC || {}, {
+    IEM_DEPARTMENTS,
     HARDWARE_DOMAINS,
     PIPELINE_STAGES,
     COMMERCIAL_WORKFLOW_STEPS,

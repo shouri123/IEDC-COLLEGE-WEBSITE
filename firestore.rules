@@ -10,7 +10,7 @@ rules_version = '2';
 //   - uid: string (required, immutable, must equal document {uid})
 //   - name: string (required, 1..100 chars)
 //   - email: string (required, 3..160 chars)
-//   - department: string (required, 1..60 chars)
+//   - department: string (required, 1..120 chars)
 //   - batchYear: int (required, 2020..2040)
 //   - role: string (required, 1..80 chars)
 //   - focus: string (optional, 0..400 chars)
@@ -38,7 +38,7 @@ rules_version = '2';
 // Fields:
 //   - uid: string (required, must equal document {uid})
 //   - name: string (required, 1..100 chars)
-//   - department: string (required, 1..60 chars)
+//   - department: string (required, 1..120 chars)
 //   - batchYear: int (required, 2020..2040)
 //   - role: string (required, 1..80 chars)
 //   - accountType: string (required, 'student' or 'faculty')
@@ -97,7 +97,7 @@ rules_version = '2';
 //   - lessonsLearned: string (required, 0..2000 chars)
 //   - keySpecs: list (required, 1..8 maps of { label, value })
 //   - bom: list (required, 1..20 maps of { partName, partNumber, category, quantity, notes? })
-//   - team: list (required, 1..10 maps of { name, role, department, batchYear, githubUrl?, uid? })
+//   - team: list (required, 1..10 maps of { name, role, department (1..120 chars), batchYear, githubUrl?, uid? })
 //   - taggedMemberUids: list (optional, 0..10 strings of 1..128 chars)
 //   - mentor: string (required, 1..120 chars)
 //   - links: map (required, max 4 keys from github, schematic, cad, demoVideo; http/https URLs <= 300 chars)
@@ -309,7 +309,7 @@ service cloud.firestore {
              item.keys().hasAll(['name', 'role', 'department', 'batchYear']) &&
              validStringLength(item, 'name', 1, 100) &&
              validStringLength(item, 'role', 1, 100) &&
-             validStringLength(item, 'department', 1, 80) &&
+             validStringLength(item, 'department', 1, 120) &&
              item.batchYear is int &&
              item.batchYear >= 2020 &&
              item.batchYear <= 2040 &&
@@ -569,7 +569,7 @@ service cloud.firestore {
              data.uid == uid &&
              validStringLength(data, 'name', 1, 100) &&
              validStringLength(data, 'email', 3, 160) &&
-             validStringLength(data, 'department', 1, 60) &&
+             validStringLength(data, 'department', 1, 120) &&
              data.batchYear is int &&
              data.batchYear >= 2020 &&
              data.batchYear <= 2040 &&
@@ -628,7 +628,7 @@ service cloud.firestore {
              data.uid is string &&
              data.uid == uid &&
              validStringLength(data, 'name', 1, 100) &&
-             validStringLength(data, 'department', 1, 60) &&
+             validStringLength(data, 'department', 1, 120) &&
              data.batchYear is int &&
              data.batchYear >= 2020 &&
              data.batchYear <= 2040 &&

@@ -1115,7 +1115,14 @@
               <div class="grid gap-4 sm:grid-cols-2">
                 <div class="space-y-1.5">
                   <label for="set-dept" class="block text-sm font-medium text-foreground">Department</label>
-                  <input id="set-dept" name="department" value="${escapeHtml(user.department)}" class="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+                  <select id="set-dept" name="department" class="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                    ${(() => {
+                      const list = (window.IEDC && Array.isArray(window.IEDC.IEM_DEPARTMENTS)) ? window.IEDC.IEM_DEPARTMENTS : [];
+                      const cur = String(user.department || "").trim();
+                      const options = cur && !list.includes(cur) ? [cur, ...list] : list;
+                      return options.map((d) => `<option value="${escapeHtml(d)}" ${d === cur ? "selected" : ""}>${escapeHtml(d)}</option>`).join("");
+                    })()}
+                  </select>
                 </div>
                 <div class="space-y-1.5">
                   <label for="set-batch" class="block text-sm font-medium text-foreground">Batch Year</label>

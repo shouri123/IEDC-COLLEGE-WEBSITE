@@ -10,7 +10,25 @@
 
   const mode = document.body.dataset.authMode === "signup" ? "signup" : "signin";
   const isSignUp = mode === "signup";
-  const DEPARTMENTS = ["ECE", "EEE", "ME", "CSE", "AEI", "Robotics & Automation"];
+  const DEPARTMENTS =
+    (window.IEDC && Array.isArray(window.IEDC.IEM_DEPARTMENTS) && window.IEDC.IEM_DEPARTMENTS.length > 0
+      ? window.IEDC.IEM_DEPARTMENTS
+      : [
+          "Computer Science & Engineering (CSE)",
+          "Information Technology (IT)",
+          "Electronics & Communication Engineering (ECE)",
+          "Electrical Engineering (EE)",
+          "Electrical & Electronics Engineering (EEE)",
+          "Mechanical Engineering (ME)",
+          "Computer Science & Business Systems (CSBS)",
+          "Computer Science & Engineering (Artificial Intelligence & Machine Learning)",
+          "Computer Science & Engineering (Artificial Intelligence)",
+          "Computer Science & Engineering (Internet of Things)",
+          "Computer Science & Engineering (IoT and Cyber Security & Blockchain Technology)",
+          "Computer Applications (BCA/MCA)",
+          "Business Administration (BBA/MBA)",
+          "Basic Science & Humanities (BSH)",
+        ]);
   const BATCH_YEARS = [2025, 2026, 2027, 2028, 2029];
   const FACULTY_DESIGNATIONS = [
     "Faculty Advisor",
@@ -47,7 +65,7 @@
   const draft = {
     name: "",
     email: "",
-    department: "ECE",
+    department: DEPARTMENTS[2] || DEPARTMENTS[0],
     batchYear: "2027",
     focus: "",
     collegeIdNumber: "",
